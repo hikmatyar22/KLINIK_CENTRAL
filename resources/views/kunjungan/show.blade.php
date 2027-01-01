@@ -39,7 +39,7 @@
         <thead>
             <tr>
                 <th>Tindakan</th>
-                <th>Deskripsi Detail (Catatan Dokter)</th>
+                <th>Deskripsi Detail (Catatan Perawat)</th>
                 @unless ($isDokter)
                     <th>Harga</th>
                 @endunless

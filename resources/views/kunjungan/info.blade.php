@@ -125,7 +125,7 @@
                         <x-icon name="tooth" class="size-5" />
                     </span>
                     <div class="min-w-0 flex-1">
-                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#4B6884]">Dokter Pemeriksa</div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#4B6884]">Perawat Pemeriksa</div>
                         <div class="mt-0.5 truncate text-sm font-extrabold text-[#0A2240]">{{ $c->dokter->nama_lengkap ?? '-' }}</div>
                     </div>
                 </div>

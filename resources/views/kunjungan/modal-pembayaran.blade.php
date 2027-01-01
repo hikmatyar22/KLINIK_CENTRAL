@@ -125,7 +125,7 @@
                         <thead>
                             <tr>
                                 <th>Tindakan</th>
-                                <th>Deskripsi Detail (Catatan Dokter)</th>
+                                <th>Deskripsi Detail (Catatan Perawat)</th>
                                 <th class="min-w-48 sm:w-64">Harga (Rp)</th>
                             </tr>
                         </thead>

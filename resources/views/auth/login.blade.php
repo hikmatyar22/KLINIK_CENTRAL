@@ -74,7 +74,7 @@
                 <div class="border-b border-[#D6E8F8] pb-4 sm:pb-5">
                     <h2 class="text-xl font-extrabold tracking-tight text-[#0A2240] sm:text-2xl">Selamat Datang</h2>
                     <p class="mt-1 text-xs font-medium text-[#4B6884]">
-                        Masuk menggunakan akun <span class="font-bold text-[#0D3562]">Admin</span> atau <span class="font-bold text-[#0D3562]">Dokter Gigi</span> Anda.
+                        Masuk menggunakan akun <span class="font-bold text-[#0D3562]">Admin</span> atau <span class="font-bold text-[#0D3562]">Perawat Gigi</span> Anda.
                     </p>
                 </div>
 

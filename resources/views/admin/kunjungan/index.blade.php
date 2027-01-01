@@ -82,7 +82,7 @@
                 </span>
                 <div>
                     <h3 class="text-sm font-extrabold text-[#0A2240]">Daftar Riwayat Kunjungan Pemeriksaan</h3>
-                    <p class="text-xs font-medium text-[#4B6884]">Catatan hasil pemeriksaan dokter, pemetaan gigi, dan status tagihan per kunjungan</p>
+                    <p class="text-xs font-medium text-[#4B6884]">Catatan hasil pemeriksaan perawat, pemetaan gigi, dan status tagihan per kunjungan</p>
                 </div>
             </div>
             <span class="badge badge-info !bg-white shadow-2xs tabular-nums">
@@ -97,7 +97,7 @@
                     <th class="w-28">Tanggal</th>
                     <th>Detail Medis &amp; Tindakan</th>
                     <th class="hidden w-36 md:table-cell">Elemen Gigi</th>
-                    <th class="hidden w-36 md:table-cell">Dokter</th>
+                    <th class="hidden w-36 md:table-cell">Perawat</th>
                     <th class="w-32">Tagihan</th>
                     <th class="hidden w-28 md:table-cell">Status</th>
                     <th class="w-24 text-center md:w-28">Aksi</th>
@@ -278,7 +278,7 @@
                 <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#1274D8]">
                     <x-icon name="search" class="size-4" />
                 </span>
-                <input id="q" name="q" value="{{ $q }}" placeholder="Cari nama pasien, ID (CD-2026-001), No. HP, dokter, diagnosa, atau tindakan..." class="input rounded-xl border-[#B6D4EE] bg-[#F7FBFE] pl-10 focus:bg-white">
+                <input id="q" name="q" value="{{ $q }}" placeholder="Cari nama pasien, ID (CD-2026-001), No. HP, perawat, diagnosa, atau tindakan..." class="input rounded-xl border-[#B6D4EE] bg-[#F7FBFE] pl-10 focus:bg-white">
             </div>
             <div class="sm:col-span-5 lg:col-span-3">
                 <select id="status" name="status" class="input rounded-xl border-[#B6D4EE] bg-[#F7FBFE] font-semibold focus:bg-white" aria-label="Filter status pembayaran">

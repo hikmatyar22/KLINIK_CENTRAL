@@ -38,7 +38,7 @@ class ProductionSeeder extends Seeder
             );
         }
 
-        $adminUsername = trim((string) env('ADMIN_INIT_USERNAME', 'admincentral'));
+        $adminUsername = trim((string) env('ADMIN_INIT_USERNAME', 'Admin Central'));
         $adminPassword = (string) env('ADMIN_INIT_PASSWORD', '');
         if ($adminUsername !== '' && mb_strlen($adminPassword) >= 10 && Admin::count() === 0) {
             Admin::create([
@@ -47,7 +47,7 @@ class ProductionSeeder extends Seeder
             ]);
         }
 
-        $dokterUsername = trim((string) env('DOKTER_INIT_USERNAME', 'perawatcentral'));
+        $dokterUsername = trim((string) env('DOKTER_INIT_USERNAME', 'Perawat Central'));
         $dokterPassword = (string) env('DOKTER_INIT_PASSWORD', '');
         $dokterNama = trim((string) env('DOKTER_INIT_NAME', 'Perawat Central'));
         if ($dokterUsername !== '' && mb_strlen($dokterPassword) >= 10 && Dokter::count() === 0) {

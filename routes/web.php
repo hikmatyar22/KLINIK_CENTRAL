@@ -30,7 +30,7 @@ Route::middleware('auth:admin')->prefix('admin')->name('admin.')->group(function
     Route::resource('jadwal', Admin\JadwalController::class)->except(['show', 'create', 'edit']);
 });
 
-Route::middleware('auth:dokter')->prefix('dokter')->name('dokter.')->group(function () {
+Route::middleware('auth:dokter')->prefix('perawat')->name('dokter.')->group(function () {
     Route::get('/', [Dokter\DashboardController::class, 'index'])->name('dashboard');
     Route::get('pasien', [Dokter\PasienController::class, 'index'])->name('pasien.index');
     Route::get('pasien/{pasien}/riwayat', [Dokter\PasienController::class, 'riwayat'])->name('pasien.riwayat');

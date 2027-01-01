@@ -77,7 +77,7 @@
         <div class="rail-section px-5 pt-4 pb-1.5">
             <div class="flex items-center gap-2.5">
                 <span class="rail-hide shrink-0 text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#E6F2FC]/90">
-                    Menu {{ $role === 'dokter' ? 'Dokter Gigi' : 'Administrasi' }}
+                    Menu {{ $role === 'dokter' ? 'Perawat Gigi' : 'Administrasi' }}
                 </span>
                 <span class="h-px flex-1 bg-gradient-to-r from-white/40 via-white/20 to-transparent" aria-hidden="true"></span>
             </div>
@@ -98,13 +98,13 @@
 
         <div class="rail-footer border-t border-white/20 bg-[#073B75]/35 px-4 py-3.5 backdrop-blur-xs">
             <div class="rail-footer-inner flex items-center justify-between gap-2">
-                <div class="flex min-w-0 items-center gap-2.5" title="{{ $namaUser }} ({{ $role === 'dokter' ? 'Dokter Gigi' : 'Admin Klinik' }})">
+                <div class="flex min-w-0 items-center gap-2.5" title="{{ $namaUser }} ({{ $role === 'dokter' ? 'Perawat Gigi' : 'Admin Klinik' }})">
                     <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/20 text-xs font-extrabold text-white ring-1 ring-white/35">
                         {{ $inisial }}
                     </div>
                     <div class="rail-hide min-w-0">
                         <div class="truncate text-sm font-bold text-white">{{ $namaUser }}</div>
-                        <div class="text-xs font-medium text-[#E6F2FC]">{{ $role === 'dokter' ? 'Dokter Gigi' : 'Admin Klinik' }}</div>
+                        <div class="text-xs font-medium text-[#E6F2FC]">{{ $role === 'dokter' ? 'Perawat Gigi' : 'Admin Klinik' }}</div>
                     </div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">

@@ -98,7 +98,7 @@
                         <th class="w-28">Tanggal</th>
                         <th>Detail Medis &amp; Tindakan</th>
                         <th class="hidden w-36 md:table-cell">Elemen Gigi</th>
-                        <th class="hidden w-40 md:table-cell">Dokter</th>
+                        <th class="hidden w-40 md:table-cell">Perawat</th>
                         <th class="w-24 text-center md:w-28">Aksi</th>
                     </tr>
                 </thead>
@@ -243,8 +243,8 @@
                 <input id="q" name="q" value="{{ $q }}" placeholder="Cari nama pasien, ID (CD-2026-001), no. HP, diagnosa, atau tindakan..." class="input pl-10">
             </div>
             <div class="sm:col-span-5 lg:col-span-3">
-                <select name="saya" class="input font-medium" aria-label="Filter dokter" onchange="this.form.submit()">
-                    <option value="">Semua Dokter Klinik</option>
+                <select name="saya" class="input font-medium" aria-label="Filter perawat" onchange="this.form.submit()">
+                    <option value="">Semua Perawat Klinik</option>
                     <option value="1" @selected($milikSaya)>Hanya Pasien Saya</option>
                 </select>
             </div>
@@ -333,7 +333,7 @@
                                 <x-icon name="clipboard" class="size-6" />
                             </div>
                             <div class="mt-3 text-sm font-bold text-[#0A2240]">Data kunjungan pasien tidak ditemukan</div>
-                            <p class="mt-0.5 text-xs text-[#4B6884]">Belum ada data kunjungan pasien yang sesuai dengan pencarian atau filter dokter.</p>
+                            <p class="mt-0.5 text-xs text-[#4B6884]">Belum ada data kunjungan pasien yang sesuai dengan pencarian atau filter perawat.</p>
                         </td>
                     </tr>
                 @endforelse

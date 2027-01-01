@@ -24,24 +24,17 @@ class DatabaseSeeder extends Seeder
         }
 
         $admin = Admin::firstOrCreate(
-            ['username' => 'admin'],
+            ['username' => 'Admin Central'],
             ['password' => 'password']
         );
 
         $dokter1 = Dokter::firstOrCreate(
-            ['username' => 'dokter'],
-            ['nama_lengkap' => 'drg. Amanda Putri', 'password' => 'password']
+            ['username' => 'Perawat Central'],
+            ['nama_lengkap' => 'Perawat Central', 'password' => 'password']
         );
 
-        $dokter2 = Dokter::firstOrCreate(
-            ['username' => 'dokter2'],
-            ['nama_lengkap' => 'drg. Hendra Wijaya, Sp.KG', 'password' => 'password']
-        );
-
-        $dokter3 = Dokter::firstOrCreate(
-            ['username' => 'dokter3'],
-            ['nama_lengkap' => 'drg. Nadia Kusuma, Sp.BM', 'password' => 'password']
-        );
+        $dokter2 = $dokter1;
+        $dokter3 = $dokter1;
 
         $daftarTindakan = [
             ['kategori' => 'Screening / Pemeriksaan', 'nama_tindakan' => 'Pemeriksaan Gigi', 'harga' => null],

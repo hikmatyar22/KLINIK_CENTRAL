@@ -38,7 +38,7 @@ class AturAkunKlinik extends Command
             return self::FAILURE;
         }
 
-        $defaultUsername = $roleInput === 'admin' ? 'admincentral' : 'perawatcentral';
+        $defaultUsername = $roleInput === 'admin' ? 'Admin Central' : 'Perawat Central';
         $username = trim((string) $this->option('username'));
         if ($username === '') {
             $username = trim((string) $this->ask('Username login', $defaultUsername));

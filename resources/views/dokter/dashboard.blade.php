@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Dashboard Dokter')
+@section('title', 'Dashboard Perawat')
 @section('subtitle', 'Ringkasan antrian pemeriksaan pasien hari ini, jadwal mendatang terdekat, dan riwayat perawatan terbaru')
 @section('content')
 @php

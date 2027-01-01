@@ -99,7 +99,7 @@ class JadwalController extends Controller
                 return ['id_pasien' => $this->pesanJadwalAktif($jadwalAktif)];
             }
             if (Penjadwalan::bentrok((int) $data['id_dokter'], $data['tanggal_kunjungan'], $data['jam_kunjungan'])) {
-                return ['jam_kunjungan' => 'Jadwal bentrok: dokter sudah memiliki jadwal pada tanggal dan jam ini'];
+                return ['jam_kunjungan' => 'Jadwal bentrok: perawat sudah memiliki jadwal pada tanggal dan jam ini'];
             }
 
             Penjadwalan::create($data + ['id_admin' => auth('admin')->id()]);
@@ -134,7 +134,7 @@ class JadwalController extends Controller
                 return ['id_pasien' => $this->pesanJadwalAktif($jadwalAktif)];
             }
             if (Penjadwalan::bentrok((int) $data['id_dokter'], $data['tanggal_kunjungan'], $data['jam_kunjungan'], $jadwal->id_jadwal)) {
-                return ['jam_kunjungan' => 'Jadwal bentrok: dokter sudah memiliki jadwal pada tanggal dan jam ini'];
+                return ['jam_kunjungan' => 'Jadwal bentrok: perawat sudah memiliki jadwal pada tanggal dan jam ini'];
             }
 
             $freshJadwal->update($data);
@@ -189,8 +189,8 @@ class JadwalController extends Controller
         ], [
             'id_pasien.required' => 'Silakan pilih pasien terlebih dahulu.',
             'id_pasien.exists' => 'Data pasien yang dipilih tidak ditemukan di sistem.',
-            'id_dokter.required' => 'Silakan pilih dokter pemeriksa terlebih dahulu.',
-            'id_dokter.exists' => 'Data dokter yang dipilih tidak ditemukan di sistem.',
+            'id_dokter.required' => 'Silakan pilih perawat pemeriksa terlebih dahulu.',
+            'id_dokter.exists' => 'Data perawat yang dipilih tidak ditemukan di sistem.',
             'tanggal_kunjungan.required' => 'Tanggal kunjungan wajib diisi.',
             'tanggal_kunjungan.date' => 'Format tanggal kunjungan tidak valid.',
             'tanggal_kunjungan.after_or_equal' => 'Tanggal kunjungan tidak boleh dipilih pada tanggal yang sudah lewat.',
@@ -228,6 +228,6 @@ class JadwalController extends Controller
 
     private function conflict()
     {
-        return back()->withInput()->withErrors(['jam_kunjungan' => 'Jadwal bentrok: dokter sudah memiliki jadwal pada tanggal dan jam ini']);
+        return back()->withInput()->withErrors(['jam_kunjungan' => 'Jadwal bentrok: perawat sudah memiliki jadwal pada tanggal dan jam ini']);
     }
 }

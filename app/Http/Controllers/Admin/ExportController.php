@@ -196,7 +196,7 @@ class ExportController extends Controller
 
         $meta = [
             'title' => 'DATA RIWAYAT KUNJUNGAN & PEMERIKSAAN PASIEN',
-            'subtitle' => 'Daftar riwayat pemeriksaan pasien, hasil diagnosa dokter gigi, tindakan perawatan, dan status pembayaran',
+            'subtitle' => 'Daftar riwayat pemeriksaan pasien, hasil diagnosa perawat gigi, tindakan perawatan, dan status pembayaran',
             'info_line' => "Total Riwayat: {$totalKunjungan} Kunjungan  |  Jumlah Pasien: {$pasienUnik} Pasien",
         ];
 
@@ -205,7 +205,7 @@ class ExportController extends Controller
             ['key' => 'tanggal', 'label' => 'Tanggal', 'width' => 66, 'align' => 'left', 'bold' => false],
             ['key' => 'kode', 'label' => 'ID Pasien', 'width' => 74, 'align' => 'left', 'bold' => true],
             ['key' => 'nama', 'label' => 'Nama Lengkap', 'width' => 116, 'align' => 'left', 'bold' => true],
-            ['key' => 'dokter', 'label' => 'Dokter Pemeriksa', 'width' => 112, 'align' => 'left', 'bold' => false],
+            ['key' => 'dokter', 'label' => 'Perawat Pemeriksa', 'width' => 112, 'align' => 'left', 'bold' => false],
             ['key' => 'diagnosa', 'label' => 'Diagnosa Pemeriksaan', 'width' => 114, 'align' => 'left', 'bold' => false],
             ['key' => 'tindakan', 'label' => 'Tindakan Perawatan', 'width' => 138, 'align' => 'left', 'bold' => false],
             ['key' => 'status', 'label' => 'Tagihan & Status', 'width' => 118, 'align' => 'left', 'bold' => true],
@@ -220,7 +220,7 @@ class ExportController extends Controller
                 ['label' => 'Tanggal Periksa', 'type' => 'text_center', 'min' => 16, 'max' => 18],
                 ['label' => 'ID Pasien', 'type' => 'text_center', 'min' => 14, 'max' => 18],
                 ['label' => 'Nama Pasien', 'type' => 'text', 'min' => 20, 'max' => 32],
-                ['label' => 'Dokter Pemeriksa', 'type' => 'text', 'min' => 20, 'max' => 30],
+                ['label' => 'Perawat Pemeriksa', 'type' => 'text', 'min' => 20, 'max' => 30],
                 ['label' => 'Diagnosa', 'type' => 'text', 'min' => 22, 'max' => 38],
                 ['label' => 'Tindakan Perawatan', 'type' => 'text', 'min' => 24, 'max' => 42],
                 ['label' => 'Status Pembayaran', 'type' => 'text_center', 'min' => 18, 'max' => 20],
@@ -675,7 +675,7 @@ class ExportController extends Controller
             <td style="padding:3px 0;font-size:9.5pt;color:#0A2240;font-weight:700;border:none;">{$eRiwayatPenyakit}</td>
         </tr>
         <tr>
-            <td style="padding:3px 0;font-size:9pt;color:#4B6884;font-weight:700;border:none;">Dokter Pemeriksa</td>
+            <td style="padding:3px 0;font-size:9pt;color:#4B6884;font-weight:700;border:none;">Perawat Pemeriksa</td>
             <td style="padding:3px 0;font-size:9pt;color:#4B6884;font-weight:700;border:none;">:</td>
             <td style="padding:3px 12px 3px 0;font-size:9.5pt;color:#0A2240;font-weight:700;border:none;">{$eDokter}</td>
             <td style="padding:3px 0;font-size:9pt;color:#4B6884;font-weight:700;border:none;">Alergi Pasien</td>
@@ -743,7 +743,7 @@ class ExportController extends Controller
             <tr>
                 <th style="width:38px;text-align:center;background-color:#0B4A8B;color:#7CE7F7;font-weight:700;padding:8px;border:1px solid #0B4A8B;border-bottom:2px solid #0BA4C5;">No.</th>
                 <th style="width:230px;text-align:left;background-color:#0B4A8B;color:#7CE7F7;font-weight:700;padding:8px 10px;border:1px solid #0B4A8B;border-bottom:2px solid #0BA4C5;">Tindakan</th>
-                <th style="text-align:left;background-color:#0B4A8B;color:#7CE7F7;font-weight:700;padding:8px 10px;border:1px solid #0B4A8B;border-bottom:2px solid #0BA4C5;">Deskripsi Detail (Catatan Dokter)</th>
+                <th style="text-align:left;background-color:#0B4A8B;color:#7CE7F7;font-weight:700;padding:8px 10px;border:1px solid #0B4A8B;border-bottom:2px solid #0BA4C5;">Deskripsi Detail (Catatan Perawat)</th>
                 <th style="width:140px;text-align:left;background-color:#0B4A8B;color:#7CE7F7;font-weight:700;padding:8px 10px;border:1px solid #0B4A8B;border-bottom:2px solid #0BA4C5;">Harga</th>
             </tr>
         </thead>
@@ -768,7 +768,7 @@ class ExportController extends Controller
             </td>
             <td style="width:260px;text-align:right;vertical-align:top;border:none;font-size:8.5pt;color:#0A2240;">
                 <div>Tayan Hilir, {$tanggalTtd}</div>
-                <div style="font-weight:700;color:#0A5AA8;margin-top:2px;">Dokter Pemeriksa: {$eDokter}</div>
+                <div style="font-weight:700;color:#0A5AA8;margin-top:2px;">Perawat Pemeriksa: {$eDokter}</div>
             </td>
         </tr>
     </table>
@@ -846,7 +846,7 @@ HTML;
         $addKeyValueRow($rowNum++, 'Nama Lengkap Pasien', $p->nama_pasien, 10);
         $addKeyValueRow($rowNum++, 'Usia / Jenis Kelamin', "{$p->usia} Tahun / {$genderLabel}");
         $addKeyValueRow($rowNum++, 'Tanggal Periksa', $tanggalPeriksa);
-        $addKeyValueRow($rowNum++, 'Dokter Pemeriksa', $dokterNama);
+        $addKeyValueRow($rowNum++, 'Perawat Pemeriksa', $dokterNama);
         $addKeyValueRow($rowNum++, 'Tekanan Darah', $tekananDarah);
         $addKeyValueRow($rowNum++, 'Riwayat Penyakit', $riwayatPenyakit);
         $addKeyValueRow($rowNum++, 'Alergi Pasien', $alergi);
@@ -1012,7 +1012,7 @@ HTML;
             ],
             [
                 'y' => 441.0,
-                'left_label' => 'Dokter Pemeriksa',
+                'left_label' => 'Perawat Pemeriksa',
                 'left_val' => $dokterNama,
                 'right_label' => 'Alergi Pasien',
                 'right_val' => $alergi,
@@ -1142,7 +1142,7 @@ HTML;
         $tCols = [
             ['label' => 'No.', 'width' => 32, 'align' => 'center'],
             ['label' => 'Tindakan & Kategori', 'width' => 248, 'align' => 'left'],
-            ['label' => 'Deskripsi Detail (Catatan Dokter)', 'width' => 370, 'align' => 'left'],
+            ['label' => 'Deskripsi Detail (Catatan Perawat)', 'width' => 370, 'align' => 'left'],
             ['label' => 'Harga', 'width' => 120, 'align' => 'left'],
         ];
 
@@ -1224,7 +1224,7 @@ HTML;
             $stream .= "0.294 0.408 0.518 rg\n";
             $stream .= sprintf("BT /F1 7.6 Tf %.2f %.2f Td (Dicetak melalui Sistem Informasi Manajemen Central Dental Care - @central.dentalcare) Tj ET\n", $xStart, $footerY);
 
-            $ttdText = "Tayan Hilir, {$tanggalTtd}  |  Dokter Pemeriksa: {$dokterNama}";
+            $ttdText = "Tayan Hilir, {$tanggalTtd}  |  Perawat Pemeriksa: {$dokterNama}";
             $stream .= "0.043 0.290 0.545 rg\n";
             $stream .= sprintf("BT /F2 7.8 Tf %.2f %.2f Td (%s) Tj ET\n", $xEnd - strlen($ttdText) * 3.95, $footerY, $this->pdfEscape($ttdText));
         };

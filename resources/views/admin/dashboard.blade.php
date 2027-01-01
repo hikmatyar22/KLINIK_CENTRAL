@@ -457,7 +457,7 @@
                 <table class="table-x w-full">
                     <thead>
                         <tr>
-                            <th class="!pl-4 !pr-2 xl:!pl-5 xl:!pr-3">Pasien &amp; Dokter</th>
+                            <th class="!pl-4 !pr-2 xl:!pl-5 xl:!pr-3">Pasien &amp; Perawat</th>
                             <th class="w-28 !px-2 xl:w-32 xl:!px-3">Waktu</th>
                             <th class="w-28 !px-2 text-center xl:w-36 xl:!px-3">Status</th>
                             <th class="w-32 !pl-2 !pr-4 text-center xl:w-36 xl:!pl-3 xl:!pr-5">Aksi</th>

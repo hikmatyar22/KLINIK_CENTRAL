@@ -216,7 +216,7 @@
                                 </span>
                             </div>
                             <div class="mt-1.5 font-extrabold text-[#0A2240]">{{ $j->pasien->nama_pasien }}</div>
-                            <div class="mt-0.5 text-xs font-medium text-[#4B6884]">Dokter: {{ $j->dokter->nama_lengkap }}</div>
+                            <div class="mt-0.5 text-xs font-medium text-[#4B6884]">Perawat: {{ $j->dokter->nama_lengkap }}</div>
                         </div>
                         <div class="flex flex-col items-end gap-2">
                             @if ($sudahSelesai)
@@ -254,7 +254,7 @@
                     @endphp
                     @if (! $sudahSelesai && $j->catatan && $j->catatan->transaksi?->status_pembayaran !== 'belum_bayar')
                         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#9BCBEF] bg-[#E6F2FC] px-3 py-2 text-xs">
-                            <span class="font-semibold text-[#0A5AA8]">Sudah diperiksa dokter (Menunggu kasir)</span>
+                            <span class="font-semibold text-[#0A5AA8]">Sudah diperiksa perawat (Menunggu kasir)</span>
                             <a href="{{ route('admin.kunjungan.show', ['catatan' => $j->catatan, 'pembayaran' => 1]) }}" class="font-extrabold text-[#1274D8] hover:underline">Isi Harga &rarr;</a>
                         </div>
                     @elseif ($j->catatan?->transaksi?->status_pembayaran === 'belum_bayar')
@@ -289,7 +289,7 @@
             </span>
             <div>
                 <h2 id="form-judul" class="text-base font-extrabold tracking-wide text-white">Tambah Jadwal Antrian Baru</h2>
-                <p class="text-xs text-[#D4F0FB]">Lengkapi pemilihan pasien, dokter pemeriksa, serta waktu kunjungan</p>
+                <p class="text-xs text-[#D4F0FB]">Lengkapi pemilihan pasien, perawat pemeriksa, serta waktu kunjungan</p>
             </div>
         </div>
         <button type="button"
@@ -338,9 +338,9 @@
         </div>
 
         <div>
-            <label class="label" for="f-dokter">Dokter Pemeriksa <span class="text-danger">*</span></label>
+            <label class="label" for="f-dokter">Perawat Pemeriksa <span class="text-danger">*</span></label>
             <select id="f-dokter" name="id_dokter" class="input @error('id_dokter') !border-red-500 !ring-2 !ring-red-500/20 @enderror" required>
-                <option value="">-- Pilih dokter --</option>
+                <option value="">-- Pilih perawat --</option>
                 @foreach ($dokterList as $d)
                     <option value="{{ $d->id_dokter }}" @selected(old('id_dokter') == $d->id_dokter)>{{ $d->nama_lengkap }}</option>
                 @endforeach
@@ -677,7 +677,7 @@ function bukaHapus(id) {
 
     const fields = [
         { id: 'f-pasien', focusId: 'f-pasien-combo', err: 'err-f-pasien', msg: 'Silakan pilih pasien terlebih dahulu.' },
-        { id: 'f-dokter', focusId: 'f-dokter', err: 'err-f-dokter', msg: 'Silakan pilih dokter pemeriksa terlebih dahulu.' },
+        { id: 'f-dokter', focusId: 'f-dokter', err: 'err-f-dokter', msg: 'Silakan pilih perawat pemeriksa terlebih dahulu.' },
         { id: 'f-tgl', focusId: 'f-tgl', err: 'err-f-tgl', msg: 'Tanggal kunjungan wajib diisi.' },
         { id: 'f-jam', focusId: 'f-jam', err: 'err-f-jam', msg: 'Waktu kunjungan wajib diisi.' },
     ];
