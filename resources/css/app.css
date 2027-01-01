@@ -1,0 +1,280 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+    --color-cream: #f2f8fd;
+    --color-surface: #ffffff;
+    --color-surface-subtle: #e6f2fc;
+    --color-line: #c4dff5;
+    --color-ink: #0a2240;
+    --color-muted: #4B6884;
+    --color-brand: #1274d8;
+    --color-brand-strong: #0a5aa8;
+    --color-brand-deep: #ffffff;
+    --color-accent: #daecfa;
+    --color-danger: #dc2626;
+    --color-success: #16a34a;
+}
+
+@layer base {
+    :root {
+        accent-color: var(--color-brand);
+    }
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+    body {
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+        overflow-x: clip;
+    }
+    a, button, input, select, textarea, label, .gigi {
+        touch-action: manipulation;
+    }
+    .overflow-x-auto {
+        -webkit-overflow-scrolling: touch;
+    }
+    :focus-visible {
+        outline: 2px solid var(--color-brand);
+        outline-offset: 2px;
+    }
+}
+
+@layer components {
+    .btn {
+        @apply inline-flex min-h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink shadow-2xs transition-colors duration-150 hover:border-brand/50 hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50;
+    }
+    .btn-primary {
+        @apply border-[#0e71d4] bg-gradient-to-r from-[#0e71d4] via-[#1274d8] to-[#0a8fb5] text-white shadow-xs transition-none hover:border-[#0e71d4] hover:text-white;
+    }
+    .btn-danger {
+        @apply border-danger/30 bg-surface text-danger hover:border-danger/60 hover:bg-danger/5;
+    }
+    .btn svg {
+        @apply size-4 shrink-0;
+    }
+    .input {
+        @apply block min-h-10 w-full rounded-lg border border-line bg-surface px-3.5 py-2 text-sm text-ink shadow-2xs transition-colors placeholder:text-muted/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 disabled:bg-surface-subtle disabled:text-muted;
+    }
+    .label {
+        @apply mb-1 block text-xs font-semibold text-muted;
+    }
+    .card {
+        @apply rounded-xl border border-line bg-surface p-5 shadow-xs;
+    }
+    .card:has(> .table-x) {
+        @apply overflow-x-auto;
+    }
+    .table-x {
+        @apply w-full border-collapse text-left text-sm;
+    }
+    .table-x th {
+        @apply border-b border-line bg-surface-subtle px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-muted lg:px-4 lg:py-3;
+    }
+    .table-x td {
+        @apply border-b border-line/60 px-3 py-3 align-middle text-ink lg:px-4 lg:py-3.5;
+    }
+    .table-x tbody tr:last-child td {
+        @apply border-b-0;
+    }
+    .table-x tbody tr:hover td {
+        @apply bg-[#e6f2fc]/80;
+    }
+    .badge {
+        @apply inline-flex items-center rounded-md border border-line bg-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-muted;
+    }
+    .badge-solid {
+        @apply border-[#bbf7d0] bg-[#f0fdf4] text-[#15803d];
+    }
+    .badge-info {
+        @apply border-[#9bcbef] bg-[#e6f2fc] text-[#0B5EB5];
+    }
+    .badge-neutral {
+        @apply border-line bg-surface-subtle text-ink;
+    }
+    .err {
+        @apply mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-danger;
+    }
+    .err::before {
+        content: "!";
+        @apply inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-red-100 text-[10px] font-extrabold text-danger;
+    }
+    .input-error {
+        @apply !border-red-500 focus:!border-red-600 focus:!ring-red-500/20;
+    }
+}
+
+@keyframes popupModalIn {
+    from {
+        opacity: 0;
+        transform: scale(0.94) translateY(0.5rem);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@keyframes popupProgress {
+    from {
+        width: 100%;
+    }
+    to {
+        width: 0%;
+    }
+}
+
+.popup-dialog {
+    max-height: 92dvh;
+}
+
+.popup-dialog[open] {
+    animation: popupModalIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (pointer: coarse) {
+    .btn {
+        min-height: 2.75rem;
+    }
+    .input {
+        min-height: 2.75rem;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1279.98px) {
+    #sidebar:not(.is-rail-expanded) {
+        width: 4.25rem;
+    }
+    #sidebar.is-rail-expanded {
+        width: 16rem;
+        z-index: 50;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-hide {
+        display: none;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-header {
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.625rem;
+        padding: 0.875rem 0.5rem;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-toggle-btn {
+        width: 2.5rem;
+        height: 2.25rem;
+        border-radius: 0.75rem;
+    }
+    #sidebar.is-rail-expanded .rail-icon-open {
+        display: none;
+    }
+    #sidebar.is-rail-expanded .rail-icon-close {
+        display: block;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-section {
+        padding: 0.5rem 0.75rem 0.25rem;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-nav {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-link {
+        width: 2.75rem;
+        height: 2.75rem;
+        margin-left: auto;
+        margin-right: auto;
+        justify-content: center;
+        padding: 0;
+        border-radius: 9999px;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-icon-wrap {
+        width: 100%;
+        height: 100%;
+        border-radius: 9999px;
+        background-color: transparent;
+        --tw-ring-shadow: 0 0 #0000;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-link svg {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-footer {
+        padding: 0.75rem 0.5rem;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-footer-inner {
+        flex-direction: column;
+        align-items: center;
+        gap: 0.625rem;
+    }
+    #sidebar:not(.is-rail-expanded) .rail-logout-btn {
+        width: 2.5rem;
+        height: 2.5rem;
+        justify-content: center;
+        padding: 0;
+        border-radius: 0.75rem;
+    }
+
+    .table-x {
+        font-size: 0.8125rem;
+    }
+    .table-x th {
+        padding: 0.625rem 0.625rem;
+        font-size: 0.71875rem;
+    }
+    .table-x td {
+        padding: 0.6875rem 0.625rem;
+    }
+    .card {
+        padding: 1rem;
+    }
+}
+
+.popup-progress {
+    animation: popupProgress 2.2s linear forwards;
+}
+
+@keyframes chartBarRise {
+    from {
+        transform: scaleY(0.08);
+        opacity: 0.25;
+    }
+    to {
+        transform: scaleY(1);
+        opacity: 1;
+    }
+}
+
+@keyframes chartLineDraw {
+    from {
+        stroke-dashoffset: 1200;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes chartAreaFade {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.chart-bar-animate {
+    transform-origin: bottom;
+    animation: chartBarRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.chart-line-animate {
+    stroke-dasharray: 1200;
+    animation: chartLineDraw 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.chart-area-animate {
+    animation: chartAreaFade 0.8s ease-out forwards;
+}
