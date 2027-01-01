@@ -12,7 +12,7 @@ class AturAkunKlinik extends Command
     protected $signature = 'klinik:atur-akun
         {--role= : Jenis akun (admin atau perawat)}
         {--username= : Username login akun}
-        {--nama= : Nama tampilan (khusus akun perawat/dokter)}
+        {--nama= : Nama tampilan (khusus akun perawat)}
         {--password= : Kata sandi baru (minimal 10 karakter)}';
 
     protected $description = 'Membuat atau memperbarui akun Admin Central dan Perawat Central untuk operasional produksi';
@@ -77,7 +77,7 @@ class AturAkunKlinik extends Command
 
         if ($roleInput === 'admin') {
             if (Dokter::where('username', $username)->exists()) {
-                $this->error("Username \"{$username}\" sudah dipakai pada akun perawat/dokter.");
+                $this->error("Username \"{$username}\" sudah dipakai pada akun perawat.");
 
                 return self::FAILURE;
             }

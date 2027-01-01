@@ -13,7 +13,7 @@ class DokterFactory extends Factory
     public function definition(): array
     {
         return [
-            'nama_lengkap' => 'drg. '.fake()->name(),
+            'nama_lengkap' => 'Perawat '.fake()->name(),
             'username' => fake()->unique()->userName(),
             'password' => static::$password ??= Hash::make('password'),
         ];

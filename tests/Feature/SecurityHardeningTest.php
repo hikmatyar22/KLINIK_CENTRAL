@@ -137,6 +137,16 @@ class SecurityHardeningTest extends TestCase
             ->getContent();
         $this->assertStringContainsString('Tindakan Uji 6', $pdf);
         $this->assertStringContainsString('Tindakan Uji 7', $pdf);
+        $this->assertStringContainsString('Perawat Pemeriksa', $pdf);
+        $this->assertStringContainsString('Catatan Perawat', $pdf);
+        $this->assertStringNotContainsString('Dokter Pemeriksa', $pdf);
+        $this->assertStringNotContainsString('Catatan Dokter', $pdf);
+
+        $word = $this->get(route('admin.kunjungan.export-detail', ['catatan' => $catatan, 'format' => 'word']))
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('Perawat Pemeriksa', $word);
+        $this->assertStringNotContainsString('Dokter Pemeriksa', $word);
 
         $xlsxBinary = $this->get(route('admin.pasien.export', ['format' => 'excel']))
             ->assertOk()
