@@ -10,6 +10,7 @@ use App\Models\Penjadwalan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class JadwalController extends Controller
@@ -152,13 +153,23 @@ class JadwalController extends Controller
         return redirect()->route('admin.jadwal.index', ['tanggal' => $data['tanggal_kunjungan']])->with('success', 'Jadwal berhasil diubah');
     }
 
-    public function destroy(Penjadwalan $jadwal)
+    public function destroy(Request $request, Penjadwalan $jadwal)
     {
         if ($jadwal->status_antrian === 'selesai' || $jadwal->catatan()->exists()) {
             return back()->with('error', 'Jadwal yang sudah diperiksa atau selesai tidak dapat dihapus.');
         }
 
+        $deletedInfo = [
+            'id_jadwal' => $jadwal->id_jadwal,
+            'kode_jadwal' => $jadwal->kode_jadwal,
+            'id_pasien' => $jadwal->id_pasien,
+            'id_admin' => auth('admin')->id(),
+            'ip' => $request->ip(),
+        ];
+
         $jadwal->delete();
+
+        Log::channel('security')->info('jadwal_deleted', $deletedInfo);
 
         return back()->with('success', 'Jadwal berhasil dihapus');
     }

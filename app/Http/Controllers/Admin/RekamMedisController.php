@@ -8,6 +8,7 @@ use App\Models\Penjadwalan;
 use App\Models\Transaksi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class RekamMedisController extends Controller
 {
@@ -111,6 +112,33 @@ class RekamMedisController extends Controller
 
             return $trx;
         });
+
+        $totalLama = $transaksiLama ? (int) $transaksiLama->total_harga : null;
+        $metodeLama = $transaksiLama?->metode_pembayaran;
+
+        if ($sudahLunas) {
+            Log::channel('security')->warning('transaksi_lunas_updated', [
+                'id_transaksi' => $transaksi->id_transaksi,
+                'kode' => $transaksi->kode,
+                'id_catatan' => $catatan->id_catatan,
+                'id_admin' => auth('admin')->id(),
+                'old_total' => $totalLama,
+                'new_total' => (int) $transaksi->total_harga,
+                'old_metode' => $metodeLama,
+                'new_metode' => $transaksi->metode_pembayaran,
+                'ip' => $request->ip(),
+            ]);
+        } elseif ($transaksi->status_pembayaran === 'lunas') {
+            Log::channel('security')->info('transaksi_settled', [
+                'id_transaksi' => $transaksi->id_transaksi,
+                'kode' => $transaksi->kode,
+                'id_catatan' => $catatan->id_catatan,
+                'id_admin' => auth('admin')->id(),
+                'total_harga' => (int) $transaksi->total_harga,
+                'metode' => $transaksi->metode_pembayaran,
+                'ip' => $request->ip(),
+            ]);
+        }
 
         if ($transaksi->status_pembayaran === 'belum_bayar') {
             $pesan = $transaksi->wasRecentlyCreated

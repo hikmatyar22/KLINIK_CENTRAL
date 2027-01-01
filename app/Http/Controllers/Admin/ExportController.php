@@ -8,6 +8,7 @@ use App\Models\Pasien;
 use App\Models\Transaksi;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Log;
 use ZipArchive;
 
 class ExportController extends Controller
@@ -44,6 +45,11 @@ class ExportController extends Controller
     public function pasien(Request $request)
     {
         $format = strtolower((string) $request->query('format', 'pdf'));
+        Log::channel('security')->info('export_pasien', [
+            'format' => $format,
+            'id_admin' => auth('admin')->id(),
+            'ip' => $request->ip(),
+        ]);
         $pasienList = Pasien::orderByRaw('LOWER(nama_pasien) ASC')->orderBy('id_pasien')->get();
 
         $totalPasien = $pasienList->count();
@@ -273,6 +279,11 @@ class ExportController extends Controller
     public function keuangan(Request $request)
     {
         $format = strtolower((string) $request->query('format', 'pdf'));
+        Log::channel('security')->info('export_keuangan', [
+            'format' => $format,
+            'id_admin' => auth('admin')->id(),
+            'ip' => $request->ip(),
+        ]);
         $periode = in_array($request->query('periode'), ['hari_ini', 'bulan_ini', 'semua'], true) ? $request->query('periode') : 'semua';
         $dari = $periode === 'semua' ? $this->validDate($request->query('dari')) : null;
         $sampai = $periode === 'semua' ? $this->validDate($request->query('sampai')) : null;
@@ -450,6 +461,12 @@ class ExportController extends Controller
     {
         $catatan->load(['rekamMedis.pasien', 'dokter', 'detailTindakan.tindakan', 'transaksi']);
         $format = strtolower((string) $request->query('format', 'pdf'));
+        Log::channel('security')->info('export_detail_kunjungan', [
+            'id_catatan' => $catatan->id_catatan,
+            'format' => $format,
+            'id_admin' => auth('admin')->id(),
+            'ip' => $request->ip(),
+        ]);
 
         if ($format === 'word' || $format === 'doc') {
             return $this->downloadDetailKunjunganWord($catatan);

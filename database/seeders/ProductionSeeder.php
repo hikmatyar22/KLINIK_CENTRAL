@@ -38,21 +38,21 @@ class ProductionSeeder extends Seeder
             );
         }
 
-        $adminUsername = trim((string) env('ADMIN_INIT_USERNAME', ''));
+        $adminUsername = trim((string) env('ADMIN_INIT_USERNAME', 'admincentral'));
         $adminPassword = (string) env('ADMIN_INIT_PASSWORD', '');
-        if ($adminUsername !== '' && $adminPassword !== '' && Admin::count() === 0) {
+        if ($adminUsername !== '' && mb_strlen($adminPassword) >= 10 && Admin::count() === 0) {
             Admin::create([
                 'username' => $adminUsername,
                 'password' => $adminPassword,
             ]);
         }
 
-        $dokterUsername = trim((string) env('DOKTER_INIT_USERNAME', ''));
+        $dokterUsername = trim((string) env('DOKTER_INIT_USERNAME', 'perawatcentral'));
         $dokterPassword = (string) env('DOKTER_INIT_PASSWORD', '');
-        $dokterNama = trim((string) env('DOKTER_INIT_NAME', 'Dokter Gigi'));
-        if ($dokterUsername !== '' && $dokterPassword !== '' && Dokter::count() === 0) {
+        $dokterNama = trim((string) env('DOKTER_INIT_NAME', 'Perawat Central'));
+        if ($dokterUsername !== '' && mb_strlen($dokterPassword) >= 10 && Dokter::count() === 0) {
             Dokter::create([
-                'nama_lengkap' => $dokterNama,
+                'nama_lengkap' => $dokterNama !== '' ? $dokterNama : 'Perawat Central',
                 'username' => $dokterUsername,
                 'password' => $dokterPassword,
             ]);

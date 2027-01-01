@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Pasien;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class PasienController extends Controller
@@ -72,13 +73,23 @@ class PasienController extends Controller
         return redirect()->route('admin.pasien.index')->with('success', 'Data berhasil diperbarui');
     }
 
-    public function destroy(Pasien $pasien)
+    public function destroy(Request $request, Pasien $pasien)
     {
         if ($pasien->catatanKunjungan()->exists() || $pasien->penjadwalan()->where('status_antrian', '!=', 'selesai')->exists()) {
             return back()->with('error', 'Pasien yang sudah memiliki riwayat kunjungan/transaksi atau jadwal aktif tidak dapat dihapus demi menjaga integritas rekam medis & keuangan.');
         }
 
+        $deletedInfo = [
+            'id_pasien' => $pasien->id_pasien,
+            'kode_pasien' => $pasien->kode_pasien,
+            'nama_pasien' => $pasien->nama_pasien,
+            'id_admin' => auth('admin')->id(),
+            'ip' => $request->ip(),
+        ];
+
         $pasien->delete();
+
+        Log::channel('security')->info('pasien_deleted', $deletedInfo);
 
         return redirect()->route('admin.pasien.index')->with('success', 'Data pasien berhasil dihapus');
     }

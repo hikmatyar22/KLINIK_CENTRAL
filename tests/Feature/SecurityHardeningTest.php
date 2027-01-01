@@ -173,4 +173,50 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame(0, Admin::count());
         $this->assertSame(0, Dokter::count());
     }
+
+    public function test_custom_indonesian_404_error_page_renders(): void
+    {
+        $this->get('/halaman-yang-tidak-ada-xyz')
+            ->assertNotFound()
+            ->assertSee('Halaman Tidak Ditemukan')
+            ->assertSee('Central Dental Care');
+    }
+
+    public function test_cli_atur_akun_creates_admin_central_and_perawat_central_with_strong_password(): void
+    {
+        $this->artisan('klinik:atur-akun', [
+            '--role' => 'admin',
+            '--username' => 'admincentral',
+            '--password' => 'pendek',
+        ])->assertFailed();
+
+        $this->artisan('klinik:atur-akun', [
+            '--role' => 'admin',
+            '--username' => 'admincentral',
+            '--password' => 'CentralAdmin#2027',
+        ])->assertSuccessful();
+
+        $this->artisan('klinik:atur-akun', [
+            '--role' => 'perawat',
+            '--username' => 'perawatcentral',
+            '--nama' => 'Perawat Central',
+            '--password' => 'CentralPerawat#2027',
+        ])->assertSuccessful();
+
+        $this->artisan('klinik:atur-akun', [
+            '--role' => 'perawat',
+            '--username' => 'admincentral',
+            '--nama' => 'Bentrok',
+            '--password' => 'CentralPerawat#2027',
+        ])->assertFailed();
+
+        $this->assertDatabaseHas('admin', ['username' => 'admincentral']);
+        $this->assertDatabaseHas('dokter', ['username' => 'perawatcentral', 'nama_lengkap' => 'Perawat Central']);
+
+        $this->post('/login', ['username' => 'admincentral', 'password' => 'CentralAdmin#2027'])
+            ->assertRedirect(route('admin.dashboard'));
+        $this->post('/logout');
+        $this->post('/login', ['username' => 'perawatcentral', 'password' => 'CentralPerawat#2027'])
+            ->assertRedirect(route('dokter.dashboard'));
+    }
 }
