@@ -11,7 +11,7 @@ class KunjunganController extends Controller
 {
     public function index(Request $request)
     {
-        $q = trim((string) $request->query('q'));
+        $q = mb_substr(trim((string) $request->query('q')), 0, 100);
         $qEscaped = addcslashes($q, '%_\\');
         $milikSaya = $request->boolean('saya');
         $pasien = null;
@@ -33,7 +33,7 @@ class KunjunganController extends Controller
             ->when(! $pasien, fn ($s) => $s->whereNotExists(function ($sub) use ($milikSaya) {
                 $sub->from('catatan_kunjungan as c2')
                     ->whereColumn('c2.id_rekam_medis', 'catatan_kunjungan.id_rekam_medis')
-                    ->when($milikSaya, fn ($s2) => $s2->where('c2.id_dokter', auth()->id()))
+                    ->when($milikSaya, fn ($s2) => $s2->where('c2.id_dokter', auth('dokter')->id()))
                     ->where(function ($w) {
                         $w->whereColumn('c2.tanggal_periksa', '>', 'catatan_kunjungan.tanggal_periksa')
                             ->orWhere(function ($w2) {
@@ -61,7 +61,7 @@ class KunjunganController extends Controller
                             ->orWhereHas('detailTindakan', fn ($dt) => $dt->where('nama_tindakan', 'like', "%{$qEscaped}%"));
                     });
             }))
-            ->when($milikSaya, fn ($s) => $s->where('id_dokter', auth()->id()))
+            ->when($milikSaya, fn ($s) => $s->where('id_dokter', auth('dokter')->id()))
             ->when(
                 $pasien,
                 fn ($s) => $s->latest('tanggal_periksa')->latest('id_catatan'),

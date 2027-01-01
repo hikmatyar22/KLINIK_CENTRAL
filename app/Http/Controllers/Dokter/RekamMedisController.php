@@ -25,16 +25,17 @@ class RekamMedisController extends Controller
 
     public function create(Request $request, Pasien $pasien)
     {
+        $dokterId = (int) auth('dokter')->id();
         $idJadwal = $request->query('jadwal');
         $jadwal = $idJadwal
             ? Penjadwalan::where('id_pasien', $pasien->id_pasien)
-                ->where('id_dokter', auth()->id())
+                ->where('id_dokter', $dokterId)
                 ->whereKey((int) $idJadwal)
                 ->whereDate('tanggal_kunjungan', today())
                 ->where('status_antrian', '!=', 'selesai')
                 ->whereDoesntHave('catatan')
                 ->first()
-            : $this->jadwalTanpaCatatan($pasien);
+            : $this->jadwalTanpaCatatan($pasien, $dokterId);
 
         if (! $jadwal) {
             return redirect()->route('dokter.jadwal.index')
@@ -52,50 +53,60 @@ class RekamMedisController extends Controller
     public function store(Request $request, Pasien $pasien)
     {
         [$catatan, $medis, $tindakan] = $this->validated($request);
+        $dokterId = (int) auth('dokter')->id();
+        $idJadwal = $request->filled('id_jadwal') ? $request->integer('id_jadwal') : null;
 
-        $jadwal = $request->filled('id_jadwal')
-            ? Penjadwalan::where('id_pasien', $pasien->id_pasien)
-                ->where('id_dokter', auth()->id())
-                ->whereKey($request->integer('id_jadwal'))
-                ->whereDate('tanggal_kunjungan', today())
-                ->where('status_antrian', '!=', 'selesai')
-                ->whereDoesntHave('catatan')
-                ->first()
-            : $this->jadwalTanpaCatatan($pasien);
+        $saved = DB::transaction(function () use ($pasien, $medis, $catatan, $tindakan, $dokterId, $idJadwal): bool {
+            $jadwal = $idJadwal
+                ? Penjadwalan::where('id_pasien', $pasien->id_pasien)
+                    ->where('id_dokter', $dokterId)
+                    ->whereKey($idJadwal)
+                    ->whereDate('tanggal_kunjungan', today())
+                    ->where('status_antrian', '!=', 'selesai')
+                    ->whereDoesntHave('catatan')
+                    ->lockForUpdate()
+                    ->first()
+                : $this->jadwalTanpaCatatan($pasien, $dokterId, true);
 
-        if (! $jadwal) {
-            return redirect()->route('dokter.jadwal.index')
-                ->with('error', 'Jadwal kunjungan tidak valid, bukan untuk hari ini, atau sudah pernah diperiksa.');
-        }
+            if (! $jadwal) {
+                return false;
+            }
 
-        DB::transaction(function () use ($pasien, $medis, $catatan, $tindakan, $jadwal) {
             $catatan['tanggal_periksa'] = today()->toDateString();
             $rekam = $pasien->rekamMedis()->updateOrCreate([], $medis);
             $baru = $rekam->catatanKunjungan()->create($catatan + [
-                'id_dokter' => auth()->id(),
+                'id_dokter' => $dokterId,
                 'id_jadwal' => $jadwal->id_jadwal,
             ]);
             $this->simpanTindakan($baru, $tindakan);
             $jadwal->update(['status_antrian' => 'dalam_perawatan']);
+
+            return true;
         });
+
+        if (! $saved) {
+            return redirect()->route('dokter.jadwal.index')
+                ->with('error', 'Jadwal kunjungan tidak valid, bukan untuk hari ini, atau sudah pernah diperiksa.');
+        }
 
         return redirect()->route('dokter.kunjungan.index', ['pasien' => $pasien->id_pasien])->with('success', 'Rekam medis berhasil disimpan');
     }
 
-    private function jadwalTanpaCatatan(Pasien $pasien): ?Penjadwalan
+    private function jadwalTanpaCatatan(Pasien $pasien, int $dokterId, bool $lock = false): ?Penjadwalan
     {
         return Penjadwalan::where('id_pasien', $pasien->id_pasien)
-            ->where('id_dokter', auth()->id())
+            ->where('id_dokter', $dokterId)
             ->whereDate('tanggal_kunjungan', today())
             ->where('status_antrian', '!=', 'selesai')
             ->whereDoesntHave('catatan')
             ->latest('tanggal_kunjungan')
+            ->when($lock, fn ($q) => $q->lockForUpdate())
             ->first();
     }
 
     public function edit(CatatanKunjungan $catatan)
     {
-        if ((int) $catatan->id_dokter !== (int) auth()->id()) {
+        if ((int) $catatan->id_dokter !== (int) auth('dokter')->id()) {
             return redirect()->route('dokter.kunjungan.show', $catatan)
                 ->with('error', 'Anda hanya dapat mengubah catatan rekam medis yang Anda periksa.');
         }
@@ -112,7 +123,7 @@ class RekamMedisController extends Controller
 
     public function update(Request $request, CatatanKunjungan $catatan)
     {
-        if ((int) $catatan->id_dokter !== (int) auth()->id()) {
+        if ((int) $catatan->id_dokter !== (int) auth('dokter')->id()) {
             return redirect()->route('dokter.kunjungan.show', $catatan)
                 ->with('error', 'Anda hanya dapat mengubah catatan rekam medis yang Anda periksa.');
         }
@@ -151,9 +162,14 @@ class RekamMedisController extends Controller
             'anamnesis' => 'required|string|max:2000',
             'pemeriksaan_objektif' => 'required|string|max:2000',
             'diagnosa' => 'required|string|max:2000',
-            'tindakan' => 'required|array|min:1',
+            'tindakan' => 'required|array|min:1|max:50',
             'tindakan.*.id' => ['required', function ($attr, $val, $fail) {
-                if ($val !== 'custom' && ! Tindakan::whereKey($val)->exists()) {
+                if (! is_string($val) && ! is_int($val)) {
+                    $fail('Tindakan tidak valid');
+
+                    return;
+                }
+                if ($val !== 'custom' && (! ctype_digit((string) $val) || ! Tindakan::whereKey((int) $val)->exists())) {
                     $fail('Tindakan tidak valid');
                 }
             }],
@@ -164,14 +180,31 @@ class RekamMedisController extends Controller
             'permukaan_gigi' => ['nullable', 'array', function ($attr, $val, $fail) {
                 foreach ($val as $nomor => $sisi) {
                     $boleh = in_array((string) $nomor, self::gigiFdi(), true) ? CatatanKunjungan::sisiGigi((int) $nomor) : [];
-                    if (! is_array($sisi) || ! $sisi || array_diff($sisi, $boleh)) {
+                    if (! is_array($sisi) || ! $sisi) {
                         $fail("Sisi gigi {$nomor} tidak valid");
+
+                        return;
+                    }
+                    foreach ($sisi as $item) {
+                        if (! is_string($item) || ! in_array($item, $boleh, true)) {
+                            $fail("Sisi gigi {$nomor} tidak valid");
+
+                            return;
+                        }
                     }
                 }
             }],
             'elemen_gigi' => 'required_without:permukaan_gigi|nullable|array|min:1',
             'elemen_gigi.*' => ['string', Rule::in(self::gigiFdi())],
-            'tekanan_darah' => ['nullable', 'string', 'max:20', 'regex:/^\d{2,3}\/\d{2,3}(\s*mmHg)?$/i'],
+            'tekanan_darah' => ['nullable', 'string', 'max:20', 'regex:/^\d{2,3}\/\d{2,3}(\s*mmHg)?$/i', function ($attr, $val, $fail) {
+                if (is_string($val) && preg_match('/^(\d{2,3})\/(\d{2,3})/', trim($val), $m)) {
+                    $sistolik = (int) $m[1];
+                    $diastolik = (int) $m[2];
+                    if ($sistolik < 50 || $sistolik > 300 || $diastolik < 30 || $diastolik > 200) {
+                        $fail('Nilai tekanan darah di luar rentang medis yang wajar (contoh: 120/80).');
+                    }
+                }
+            }],
             'penyakit_jantung' => 'boolean',
             'diabetes' => 'boolean',
             'hepatitis' => 'boolean',

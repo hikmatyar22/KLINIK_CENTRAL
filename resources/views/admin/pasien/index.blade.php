@@ -500,7 +500,7 @@
                                 <label class="label !text-[11px] uppercase tracking-wider" for="fp-lahir">Tanggal Lahir</label>
                                 <span id="fp-usia-label" class="text-[11px] font-extrabold text-[#1274D8]"></span>
                             </div>
-                            <input id="fp-lahir" type="date" name="tanggal_lahir" max="{{ today()->subDay()->toDateString() }}" class="input font-semibold @error('tanggal_lahir') !border-red-500 !bg-red-50/30 @enderror" value="{{ old('tanggal_lahir') }}" required>
+                            <input id="fp-lahir" type="date" name="tanggal_lahir" max="{{ today()->toDateString() }}" class="input font-semibold @error('tanggal_lahir') !border-red-500 !bg-red-50/30 @enderror" value="{{ old('tanggal_lahir') }}" required>
                             <p id="err-fp-lahir" class="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-red-600 {{ $errors->has('tanggal_lahir') ? '' : 'hidden' }}" role="alert">
                                 <svg class="mt-0.5 size-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-8-5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0v-4.5A.75.75 0 0 1 10 5Zm0 10a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd" /></svg>
                                 <span id="err-fp-lahir-text">{{ $errors->first('tanggal_lahir') }}</span>
@@ -859,7 +859,7 @@ if (formPasien) {
         if (!lahirVal) {
             markErr(fpFields[1], 'Silakan pilih tanggal lahir pasien terlebih dahulu.');
         } else if (maxDateStr && lahirVal > maxDateStr) {
-            markErr(fpFields[1], 'Tanggal lahir harus sebelum hari ini.');
+            markErr(fpFields[1], 'Tanggal lahir tidak boleh melebihi hari ini.');
         } else {
             markErr(fpFields[1], '');
         }

@@ -11,7 +11,7 @@ class KunjunganController extends Controller
 {
     public function index(Request $request)
     {
-        $q = trim((string) $request->query('q'));
+        $q = mb_substr(trim((string) $request->query('q')), 0, 100);
         $qEscaped = addcslashes($q, '%_\\');
         $status = $request->query('status');
         $pasien = null;

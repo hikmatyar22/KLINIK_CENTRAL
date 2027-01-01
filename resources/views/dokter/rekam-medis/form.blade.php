@@ -312,7 +312,18 @@
             });
         });
         const gigi = Object.keys(sel).filter(g => sel[g].size);
-        box.innerHTML = gigi.flatMap(g => [...sel[g]].map(s => `<input type="hidden" name="permukaan_gigi[${g}][]" value="${s}">`)).join('');
+        const hiddenInputs = [];
+        gigi.forEach(g => {
+            [...sel[g]].forEach(s => {
+                if (typeof g !== 'string' || typeof s !== 'string') return;
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = `permukaan_gigi[${g}][]`;
+                inp.value = s;
+                hiddenInputs.push(inp);
+            });
+        });
+        box.replaceChildren(...hiddenInputs);
         count.textContent = gigi.length;
         if (listEl) listEl.textContent = gigi.length ? gigi.join(', ') : '-';
         if (gigi.length > 0) {

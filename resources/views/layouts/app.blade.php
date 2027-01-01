@@ -13,10 +13,10 @@
 </head>
 <body class="bg-cream font-sans text-ink antialiased selection:bg-[#0E71D4] selection:text-white">
 @php
-    $user = auth()->user();
-    $namaUser = $user->nama_lengkap ?? $user->username;
-    $inisial = collect(explode(' ', preg_replace('/^drg\.\s*/i', '', $namaUser)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') ?: 'CD';
     $role = request()->routeIs('dokter.*') ? 'dokter' : 'admin';
+    $user = auth($role)->user() ?? auth()->user();
+    $namaUser = $user?->nama_lengkap ?? $user?->username ?? 'Pengguna';
+    $inisial = collect(explode(' ', preg_replace('/^drg\.\s*/i', '', $namaUser)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') ?: 'CD';
     $menu = $role === 'admin'
         ? [
             ['Dashboard', route('admin.dashboard'), 'admin.dashboard', 'dashboard'],
@@ -426,6 +426,12 @@
                 return;
             }
             form.dataset.submitting = '1';
+        });
+    });
+
+    window.addEventListener('pageshow', () => {
+        document.querySelectorAll('form[data-submitting="1"]').forEach(form => {
+            delete form.dataset.submitting;
         });
     });
 

@@ -11,18 +11,24 @@ class PasienController extends Controller
 {
     public function index(Request $request)
     {
-        $q = trim((string) $request->query('q'));
+        $q = mb_substr(trim((string) $request->query('q')), 0, 100);
+        $qEscaped = addcslashes($q, '%_\\');
         $gender = (string) $request->query('gender', '');
         if (! in_array($gender, ['', 'L', 'P'], true)) {
             $gender = '';
         }
 
         $pasien = Pasien::query()
-            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x
-                ->where('nama_pasien', 'like', "%$q%")
-                ->orWhere('no_handphone', 'like', "%$q%")
-                ->orWhere('alamat', 'like', "%$q%")
-                ->when(preg_match('/(\d+)$/', $q, $m), fn ($y) => $y->orWhere('id_pasien', (int) $m[1]))))
+            ->when($q !== '', fn ($w) => $w->where(function ($x) use ($q, $qEscaped) {
+                $x->where('nama_pasien', 'like', "%{$qEscaped}%")
+                    ->orWhere('no_handphone', 'like', "%{$qEscaped}%")
+                    ->orWhere('alamat', 'like', "%{$qEscaped}%");
+                if (preg_match('/^cd-\d{4}-(\d+)$/i', $q, $m)) {
+                    $x->orWhere('id_pasien', (int) $m[1]);
+                } elseif (preg_match('/^\d+$/', $q)) {
+                    $x->orWhere('id_pasien', (int) $q);
+                }
+            }))
             ->when($gender !== '', fn ($w) => $w->where('jenis_kelamin', $gender))
             ->orderByRaw('LOWER(nama_pasien) ASC')
             ->orderBy('id_pasien')
@@ -79,10 +85,18 @@ class PasienController extends Controller
 
     private function validated(Request $request, ?Pasien $pasien = null): array
     {
+        if (is_string($request->input('no_handphone'))) {
+            $hpNormalized = preg_replace('/[\s\-]+/', '', trim($request->input('no_handphone')));
+            if (is_string($hpNormalized)) {
+                $hpNormalized = preg_replace('/^(?:\+62|62)8/', '08', $hpNormalized) ?? $hpNormalized;
+                $request->merge(['no_handphone' => $hpNormalized]);
+            }
+        }
+
         $data = $request->validate([
             'nama_pasien' => 'required|string|max:255',
             'no_handphone' => ['required', 'regex:/^(\+62|62|0)8[0-9]{8,12}$/', Rule::unique('pasien', 'no_handphone')->ignore($pasien?->id_pasien, 'id_pasien')],
-            'tanggal_lahir' => 'required|date|after:1900-01-01|before:today',
+            'tanggal_lahir' => 'required|date|after:1900-01-01|before_or_equal:today',
             'jenis_kelamin' => 'required|in:L,P',
             'pekerjaan' => 'nullable|string|max:255',
             'alamat' => 'required|string|max:1000',
@@ -93,7 +107,7 @@ class PasienController extends Controller
             'no_handphone.regex' => 'Format nomor handphone tidak valid (gunakan awalan 08 atau 628, 10–14 digit angka).',
             'no_handphone.unique' => 'Nomor handphone ini sudah terdaftar pada pasien lain.',
             'tanggal_lahir.date' => 'Format tanggal lahir tidak valid.',
-            'tanggal_lahir.before' => 'Tanggal lahir harus sebelum hari ini.',
+            'tanggal_lahir.before_or_equal' => 'Tanggal lahir tidak boleh melebihi hari ini.',
             'tanggal_lahir.after' => 'Tahun tanggal lahir tidak valid.',
             'in' => 'Pilihan :attribute tidak sesuai.',
         ], [

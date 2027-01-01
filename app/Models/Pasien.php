@@ -22,7 +22,20 @@ class Pasien extends Model
 
     protected static function booted(): void
     {
-        static::saving(fn (self $p) => $p->usia = $p->tanggal_lahir->age);
+        static::saving(function (self $p): void {
+            if ($p->tanggal_lahir !== null) {
+                $p->usia = $p->tanggal_lahir->age;
+            }
+        });
+    }
+
+    public function getUsiaAttribute(): int
+    {
+        if ($this->tanggal_lahir !== null) {
+            return $this->tanggal_lahir->age;
+        }
+
+        return (int) ($this->attributes['usia'] ?? 0);
     }
 
     public function rekamMedis(): HasOne

@@ -30,7 +30,7 @@ class DetailTindakan extends Model
 
     public function isHargaTetap(): bool
     {
-        return $this->tindakan?->harga !== null;
+        return $this->tindakan?->harga !== null && $this->tindakan?->harga_maks === null;
     }
 
     public function getHargaRupiahAttribute(): string

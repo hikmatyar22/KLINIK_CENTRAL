@@ -22,7 +22,9 @@ class DashboardController extends Controller
             ->groupBy(fn ($j) => $j->tanggal_kunjungan->toDateString());
 
         $pendapatan = Transaksi::where('status_pembayaran', 'lunas')
+            ->whereNotNull('tanggal_pembayaran')
             ->whereDate('tanggal_pembayaran', '>=', $awal)
+            ->whereDate('tanggal_pembayaran', '<=', $today)
             ->get()
             ->groupBy(fn ($t) => $t->tanggal_pembayaran->toDateString());
 

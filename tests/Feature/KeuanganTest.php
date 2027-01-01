@@ -31,14 +31,14 @@ class KeuanganTest extends TestCase
         $this->assertFalse(Route::has('admin.keuangan.update'));
         $r = fn (array $q = []) => $this->actingAs($a, 'admin')->get(route('admin.keuangan.index', $q));
 
-        $r()->assertOk()->assertSee('Data Keuangan')->assertSee('Andi Baru')->assertSee('Sari Lunas')->assertDontSee('Tono Lama');
-        $r(['periode' => 'semua'])->assertSee('Tono Lama');
+        $r()->assertOk()->assertSee('Data Keuangan')->assertSee('Andi Baru')->assertSee('Sari Lunas')->assertSee('Tono Lama');
+        $r(['periode' => 'hari_ini'])->assertSee('Andi Baru')->assertSee('Sari Lunas')->assertDontSee('Tono Lama');
         $r(['periode' => 'semua', 'status' => 'lunas'])->assertSee('Sari Lunas')->assertDontSee('Andi Baru');
         $r(['periode' => 'semua', 'metode' => 'transfer'])->assertSee('Tono Lama')->assertDontSee('Sari Lunas');
         $r(['periode' => 'semua', 'q' => 'TX-0001'])->assertSee('Andi Baru')->assertDontSee('Sari Lunas');
         $r(['periode' => 'semua', 'q' => 'Sari'])->assertSee('Sari Lunas')->assertDontSee('Andi Baru');
         $r(['periode' => 'semua', 'dari' => '2020-01-01', 'sampai' => '2020-01-31'])->assertSee('Tono Lama')->assertDontSee('Andi Baru');
         $r(['periode' => 'hari_ini', 'dari' => '2020-01-01', 'sampai' => '2020-01-31'])->assertSee('Andi Baru')->assertDontSee('Tono Lama');
-        $r(['periode' => 'bulan_ini', 'dari' => '2020-01-01', 'sampai' => '2020-01-31'])->assertDontSee('Tono Lama')->assertDontSee('Andi Baru');
+        $r(['periode' => 'bulan_ini', 'dari' => '2020-01-01', 'sampai' => '2020-01-31'])->assertDontSee('Tono Lama')->assertSee('Andi Baru');
     }
 }

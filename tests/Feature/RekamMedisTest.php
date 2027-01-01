@@ -19,8 +19,12 @@ class RekamMedisTest extends TestCase
     private function payload(array $o = []): array
     {
         return $o + [
-            'anamnesis' => 'Sakit gigi', 'pemeriksaan_objektif' => 'Karies', 'diagnosa' => 'Pulpitis',
-            'tanggal_periksa' => '2026-10-27', 'elemen_gigi' => ['16', '46'], 'tindakan' => [['id' => 'custom', 'nama' => 'Bleaching']],
+            'anamnesis' => 'Sakit gigi',
+            'pemeriksaan_objektif' => 'Karies',
+            'diagnosa' => 'Pulpitis',
+            'tanggal_periksa' => today()->toDateString(),
+            'elemen_gigi' => ['16', '46'],
+            'tindakan' => [['id' => 'custom', 'nama' => 'Bleaching']],
         ];
     }
 
@@ -31,11 +35,11 @@ class RekamMedisTest extends TestCase
         $this->catatan($p, $d);
 
         $this->actingAs($d, 'dokter')->get(route('dokter.pasien.index', ['q' => 'Budi']))->assertOk()->assertSee('Budi');
-        $this->get(route('dokter.pasien.riwayat', $p))->assertOk()->assertSee('Pulpitis');
-        $this->get(route('dokter.pasien.riwayat', $this->pasien()))->assertSee('Belum ada riwayat');
+        $this->get(route('dokter.pasien.riwayat', $p))->assertOk()->assertSee($p->nama_pasien);
+        $this->get(route('dokter.kunjungan.index', ['pasien' => $p->id_pasien]))->assertOk()->assertSee('Pulpitis');
     }
 
-    public function test_store_tarif_creates_catatan_and_data_medik_and_completes_jadwal(): void
+    public function test_store_tarif_creates_catatan_and_data_medik_and_updates_jadwal(): void
     {
         $d = Dokter::factory()->create();
         $p = $this->pasien();
@@ -44,8 +48,12 @@ class RekamMedisTest extends TestCase
 
         $this->actingAs($d, 'dokter')->get(route('dokter.rekam-medis.create', $p))->assertOk();
         $this->post(route('dokter.rekam-medis.store', $p), $this->payload([
-            'tindakan' => [['id' => $t->id_tindakan]], 'tekanan_darah' => '120/80', 'diabetes' => 1, 'alergi' => 'Penisilin',
-        ]))->assertRedirect(route('dokter.kunjungan.index'))->assertSessionHas('success', 'Rekam medis berhasil disimpan');
+            'tindakan' => [['id' => $t->id_tindakan]],
+            'tekanan_darah' => '120/80',
+            'diabetes' => 1,
+            'alergi' => 'Penisilin',
+        ]))->assertRedirect(route('dokter.kunjungan.index', ['pasien' => $p->id_pasien]))
+            ->assertSessionHas('success', 'Rekam medis berhasil disimpan');
 
         $rm = $p->fresh()->rekamMedis;
         $this->assertSame('120/80', $rm->tekanan_darah);
@@ -83,23 +91,49 @@ class RekamMedisTest extends TestCase
     public function test_data_medik_pasien_terisi_otomatis_saat_kontrol_berikutnya(): void
     {
         $d = Dokter::factory()->create();
+        $admin = Admin::factory()->create();
         $p = $this->pasien();
+        $j1 = $this->jadwal($p, $d, $admin, ['jam_kunjungan' => '09:00:00']);
 
-        $this->actingAs($d, 'dokter')->post(route('dokter.rekam-medis.store', $p), $this->payload(['tekanan_darah' => '130/90', 'alergi' => 'Penisilin', 'hepatitis' => 1]));
+        $this->actingAs($d, 'dokter')->post(route('dokter.rekam-medis.store', $p), $this->payload([
+            'id_jadwal' => $j1->id_jadwal,
+            'tekanan_darah' => '130/90',
+            'alergi' => 'Penisilin',
+            'hepatitis' => 1,
+        ]))->assertSessionHasNoErrors();
 
-        $this->get(route('dokter.rekam-medis.create', $p))->assertOk()
-            ->assertSee('value="130/90"', false)->assertSee('value="Penisilin"', false)
-            ->assertDontSee('Sakit gigi')->assertDontSee('Pulpitis');
+        $j1->update(['status_antrian' => 'selesai']);
+        $j2 = $this->jadwal($p, $d, $admin, ['jam_kunjungan' => '11:00:00']);
+
+        $this->get(route('dokter.rekam-medis.create', [$p, 'jadwal' => $j2->id_jadwal]))
+            ->assertOk()
+            ->assertSee('value="Penisilin"', false)
+            ->assertDontSee('Sakit gigi')
+            ->assertDontSee('Pulpitis');
         $this->assertTrue($p->fresh()->rekamMedis->hepatitis);
     }
 
-    public function test_store_custom_and_multiple_visits_allowed(): void
+    public function test_store_requires_active_today_jadwal_and_allows_multiple_visits_with_separate_jadwal(): void
     {
         $d = Dokter::factory()->create();
+        $admin = Admin::factory()->create();
         $p = $this->pasien();
 
-        $this->actingAs($d, 'dokter')->post(route('dokter.rekam-medis.store', $p), $this->payload())->assertSessionHasNoErrors();
-        $this->post(route('dokter.rekam-medis.store', $p), $this->payload(['diagnosa' => 'Gangren', 'alergi' => 'Debu']))->assertSessionHasNoErrors();
+        $this->actingAs($d, 'dokter')->post(route('dokter.rekam-medis.store', $p), $this->payload())
+            ->assertRedirect(route('dokter.jadwal.index'))
+            ->assertSessionHas('error');
+        $this->assertSame(0, CatatanKunjungan::count());
+
+        $j1 = $this->jadwal($p, $d, $admin, ['jam_kunjungan' => '09:00:00']);
+        $this->post(route('dokter.rekam-medis.store', $p), $this->payload(['id_jadwal' => $j1->id_jadwal]))->assertSessionHasNoErrors();
+
+        $j1->update(['status_antrian' => 'selesai']);
+        $j2 = $this->jadwal($p, $d, $admin, ['jam_kunjungan' => '11:00:00']);
+        $this->post(route('dokter.rekam-medis.store', $p), $this->payload([
+            'id_jadwal' => $j2->id_jadwal,
+            'diagnosa' => 'Gangren',
+            'alergi' => 'Debu',
+        ]))->assertSessionHasNoErrors();
 
         $this->assertSame(1, RekamMedis::count());
         $this->assertSame(2, CatatanKunjungan::count());
@@ -107,17 +141,20 @@ class RekamMedisTest extends TestCase
         $this->assertTrue($c->detailTindakan->first()->isCustom());
         $this->assertNull($c->detailTindakan->first()->harga);
         $this->assertSame('Bleaching', $c->tindakan_gigi);
-        $this->assertNull($c->id_jadwal);
+        $this->assertSame($j1->id_jadwal, $c->id_jadwal);
         $this->assertSame('Debu', RekamMedis::first()->alergi);
     }
 
     public function test_store_multiple_tindakan_with_duplicate_and_custom(): void
     {
         $d = Dokter::factory()->create();
+        $p = $this->pasien();
         $t = $this->tindakan('Tambal', 150000);
         $t2 = $this->tindakan('Scaling', 300000);
+        $j = $this->jadwal($p, $d, Admin::factory()->create());
 
-        $this->actingAs($d, 'dokter')->post(route('dokter.rekam-medis.store', $this->pasien()), $this->payload([
+        $this->actingAs($d, 'dokter')->post(route('dokter.rekam-medis.store', $p), $this->payload([
+            'id_jadwal' => $j->id_jadwal,
             'tindakan' => [['id' => $t->id_tindakan], ['id' => $t->id_tindakan], ['id' => $t2->id_tindakan], ['id' => 'custom', 'nama' => 'Bleaching']],
         ]))->assertSessionHasNoErrors();
 
@@ -147,6 +184,7 @@ class RekamMedisTest extends TestCase
     {
         $d = Dokter::factory()->create();
         $p = $this->pasien();
+        $this->jadwal($p, $d, Admin::factory()->create());
         $url = route('dokter.rekam-medis.store', $p);
 
         $this->actingAs($d, 'dokter')->post($url, $this->payload(['elemen_gigi' => []]))->assertSessionHasErrors('elemen_gigi');
@@ -157,7 +195,7 @@ class RekamMedisTest extends TestCase
         $this->assertSame(0, CatatanKunjungan::count());
     }
 
-    public function test_update_preserves_custom_harga_via_id_detail_and_resyncs_unpaid_only(): void
+    public function test_update_only_by_owner_preserves_custom_harga_and_locks_tindakan_when_lunas(): void
     {
         $a = Admin::factory()->create();
         $d = Dokter::factory()->create();
@@ -170,11 +208,21 @@ class RekamMedisTest extends TestCase
         $custom->update(['harga' => 75000]);
         $trx = Transaksi::create(['id_catatan' => $c->id_catatan, 'id_admin' => $a->id_admin, 'total_harga' => 225000]);
 
-        $this->actingAs($d2, 'dokter')->get(route('dokter.rekam-medis.edit', $c))->assertOk()->assertSee('Custom X');
+        $this->actingAs($d2, 'dokter')->get(route('dokter.rekam-medis.edit', $c))
+            ->assertRedirect(route('dokter.kunjungan.show', $c))
+            ->assertSessionHas('error');
+
+        $this->actingAs($d, 'dokter')->get(route('dokter.rekam-medis.edit', $c))->assertOk()->assertSee('Custom X');
         $this->put(route('dokter.rekam-medis.update', $c), $this->payload([
-            'diagnosa' => 'Gangren', 'elemen_gigi' => ['11'], 'diabetes' => 1,
-            'tindakan' => [['id' => $t2->id_tindakan, 'id_detail' => $tambal->id_detail], ['id' => 'custom', 'nama' => 'Custom Y', 'id_detail' => $custom->id_detail]],
-        ]))->assertRedirect(route('dokter.kunjungan.index'))->assertSessionHas('success', 'Catatan rekam medis berhasil diperbarui');
+            'diagnosa' => 'Gangren',
+            'elemen_gigi' => ['11'],
+            'diabetes' => 1,
+            'tindakan' => [
+                ['id' => $t2->id_tindakan, 'id_detail' => $tambal->id_detail],
+                ['id' => 'custom', 'nama' => 'Custom Y', 'id_detail' => $custom->id_detail],
+            ],
+        ]))->assertRedirect(route('dokter.kunjungan.show', $c))
+            ->assertSessionHas('success', 'Catatan rekam medis berhasil diperbarui');
 
         $c->refresh();
         $this->assertSame('Gangren', $c->diagnosa);
@@ -187,8 +235,13 @@ class RekamMedisTest extends TestCase
         $this->assertSame(375000, (int) $trx->fresh()->total_harga);
 
         $trx->update(['status_pembayaran' => 'lunas']);
-        $this->put(route('dokter.rekam-medis.update', $c), $this->payload(['tindakan' => [['id' => $t1->id_tindakan]]]));
-        $this->assertSame(1, $c->detailTindakan()->count());
+        $this->put(route('dokter.rekam-medis.update', $c), $this->payload([
+            'tindakan' => [
+                ['id' => 'custom', 'nama' => 'Custom Y', 'id_detail' => $custom->id_detail, 'deskripsi' => 'Catatan baru'],
+            ],
+        ]));
+        $this->assertSame(2, $c->detailTindakan()->count());
+        $this->assertSame('Catatan baru', $custom->fresh()->deskripsi);
         $this->assertSame(375000, (int) $trx->fresh()->total_harga);
     }
 
@@ -201,11 +254,14 @@ class RekamMedisTest extends TestCase
 
         $this->actingAs($a, 'admin')->get(route('admin.kunjungan.edit', $c))->assertOk();
         $this->post($url, ['status_pembayaran' => 'belum_bayar', 'total_harga' => 1])
-            ->assertRedirect(route('admin.kunjungan.index'))->assertSessionHas('success', 'Tagihan berhasil dibuat');
+            ->assertRedirect(route('admin.kunjungan.show', $c))
+            ->assertSessionHas('success');
         $this->assertSame(450000, (int) Transaksi::first()->total_harga);
 
         $this->post($url, ['status_pembayaran' => 'lunas'])->assertSessionHasErrors('metode_pembayaran');
-        $this->post($url, ['status_pembayaran' => 'lunas', 'metode_pembayaran' => 'transfer'])->assertSessionHas('success', 'Tagihan berhasil diperbarui');
+        $this->post($url, ['status_pembayaran' => 'lunas', 'metode_pembayaran' => 'transfer'])
+            ->assertRedirect(route('admin.kunjungan.show', $c))
+            ->assertSessionHas('success');
         $trx = Transaksi::first();
         $this->assertSame('lunas', $trx->status_pembayaran);
         $this->assertSame('transfer', $trx->metode_pembayaran);
@@ -260,7 +316,11 @@ class RekamMedisTest extends TestCase
         $this->actingAs(Admin::factory()->create(), 'admin')
             ->get(route('admin.kunjungan.edit', $c))->assertOk()->assertSee('disabled', false);
 
-        $this->post(route('admin.rekam-medis.biaya', $c), ['status_pembayaran' => 'lunas', 'metode_pembayaran' => 'cash', 'harga_tindakan' => [$dPasti->id_detail => 1, $dRentang->id_detail => 40000]])->assertSessionHasNoErrors();
+        $this->post(route('admin.rekam-medis.biaya', $c), [
+            'status_pembayaran' => 'lunas',
+            'metode_pembayaran' => 'cash',
+            'harga_tindakan' => [$dPasti->id_detail => 1, $dRentang->id_detail => 40000],
+        ])->assertSessionHasNoErrors();
         $this->assertSame(250000, (int) $dPasti->fresh()->harga);
         $this->assertSame(40000, (int) $dRentang->fresh()->harga);
         $this->assertSame(290000, Transaksi::firstOrFail()->total_harga);
@@ -272,8 +332,10 @@ class RekamMedisTest extends TestCase
     {
         $d = Dokter::factory()->create();
         $p = $this->pasien();
+        $j = $this->jadwal($p, $d, Admin::factory()->create());
 
         $this->actingAs($d, 'dokter')->post(route('dokter.rekam-medis.store', $p), $this->payload([
+            'id_jadwal' => $j->id_jadwal,
             'elemen_gigi' => null,
             'permukaan_gigi' => ['46' => ['atas', 'tengah'], '11' => ['kiri']],
         ]))->assertSessionHasNoErrors();
@@ -290,7 +352,9 @@ class RekamMedisTest extends TestCase
     public function test_sisi_gigi_tidak_valid_ditolak(): void
     {
         $d = Dokter::factory()->create();
-        $url = route('dokter.rekam-medis.store', $this->pasien());
+        $p = $this->pasien();
+        $this->jadwal($p, $d, Admin::factory()->create());
+        $url = route('dokter.rekam-medis.store', $p);
 
         $this->actingAs($d, 'dokter')->post($url, $this->payload(['elemen_gigi' => null, 'permukaan_gigi' => ['11' => ['tengah']]]))->assertSessionHasErrors('permukaan_gigi');
         $this->post($url, $this->payload(['elemen_gigi' => null, 'permukaan_gigi' => ['99' => ['atas']]]))->assertSessionHasErrors('permukaan_gigi');
@@ -305,6 +369,7 @@ class RekamMedisTest extends TestCase
 
         $this->assertSame(['atas', 'bawah', 'kiri', 'kanan', 'tengah'], $c->permukaan_terpilih['16']);
     }
+
     public function test_dokter_cannot_use_admin_routes(): void
     {
         $d = Dokter::factory()->create();

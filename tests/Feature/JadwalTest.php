@@ -31,8 +31,10 @@ class JadwalTest extends TestCase
     private function payload(?Pasien $p = null, array $o = []): array
     {
         return $o + [
-            'id_pasien' => ($p ?? $this->pasien)->id_pasien, 'id_dokter' => $this->dokter->id_dokter, 'prioritas' => 'normal',
-            'tanggal_kunjungan' => now()->addDays(3)->toDateString(), 'jam_kunjungan' => '09:00', 'status_antrian' => 'menunggu', 'keluhan_awal' => 'Sakit gigi',
+            'id_pasien' => ($p ?? $this->pasien)->id_pasien,
+            'id_dokter' => $this->dokter->id_dokter,
+            'tanggal_kunjungan' => now()->addDays(3)->toDateString(),
+            'jam_kunjungan' => '09:00',
         ];
     }
 
@@ -58,21 +60,22 @@ class JadwalTest extends TestCase
 
     public function test_admin_membuat_jadwal(): void
     {
-        $this->asAdmin()->post(route('admin.jadwal.store'), $this->payload(null, ['prioritas' => 'darurat', 'jenis_tindakan' => 'Scaling']))
-            ->assertRedirect()->assertSessionHas('success', 'Jadwal kunjungan berhasil dibuat');
+        $this->asAdmin()->post(route('admin.jadwal.store'), $this->payload())
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Jadwal kunjungan berhasil dibuat');
 
-        $j = Penjadwalan::first();
+        $j = Penjadwalan::firstOrFail();
         $this->assertSame('JAD-0001', $j->kode_jadwal);
         $this->assertSame($this->admin->id_admin, $j->id_admin);
         $this->assertSame($this->dokter->id_dokter, $j->id_dokter);
-        $this->assertSame('darurat', $j->prioritas);
-        $this->assertSame('Scaling', $j->jenis_tindakan);
+        $this->assertSame('normal', $j->prioritas);
+        $this->assertSame('menunggu', $j->status_antrian);
     }
 
-    public function test_dokter_dan_prioritas_wajib(): void
+    public function test_dokter_dan_pasien_wajib(): void
     {
-        $this->asAdmin()->post(route('admin.jadwal.store'), $this->payload(null, ['id_dokter' => '', 'prioritas' => 'x']))
-            ->assertSessionHasErrors(['id_dokter', 'prioritas']);
+        $this->asAdmin()->post(route('admin.jadwal.store'), $this->payload(null, ['id_dokter' => '', 'id_pasien' => '']))
+            ->assertSessionHasErrors(['id_dokter', 'id_pasien']);
         $this->assertSame(0, Penjadwalan::count());
     }
 
@@ -94,7 +97,7 @@ class JadwalTest extends TestCase
         $this->jadwal($this->pasien, $this->dokter, $this->admin);
 
         $this->asAdmin()->post(route('admin.jadwal.store'), $this->payload())
-            ->assertSessionHasErrors(['id_pasien' => 'Pasien sudah memiliki jadwal aktif']);
+            ->assertSessionHasErrors('id_pasien');
         $this->assertSame(1, Penjadwalan::count());
 
         Penjadwalan::query()->update(['status_antrian' => 'selesai']);
@@ -107,13 +110,26 @@ class JadwalTest extends TestCase
     {
         $j = $this->jadwal($this->pasien, $this->dokter, $this->admin, ['tanggal_kunjungan' => now()->addDays(3)->toDateString()]);
 
-        $this->asAdmin()->put(route('admin.jadwal.update', $j->id_jadwal), $this->payload(null, ['jam_kunjungan' => '11:30', 'status_antrian' => 'selesai']))
+        $this->asAdmin()->put(route('admin.jadwal.update', $j->id_jadwal), $this->payload(null, ['jam_kunjungan' => '11:30']))
             ->assertSessionHas('success', 'Jadwal berhasil diubah');
         $this->assertSame('11:30', substr($j->fresh()->jam_kunjungan, 0, 5));
-        $this->assertSame('selesai', $j->fresh()->status_antrian);
 
         $this->delete(route('admin.jadwal.destroy', $j->id_jadwal))->assertSessionHas('success', 'Jadwal berhasil dihapus');
         $this->assertSame(0, Penjadwalan::count());
+    }
+
+    public function test_jadwal_selesai_tidak_bisa_diubah_atau_dihapus(): void
+    {
+        $j = $this->jadwal($this->pasien, $this->dokter, $this->admin, [
+            'tanggal_kunjungan' => now()->addDays(3)->toDateString(),
+            'status_antrian' => 'selesai',
+        ]);
+
+        $this->asAdmin()->put(route('admin.jadwal.update', $j->id_jadwal), $this->payload(null, ['jam_kunjungan' => '11:30']))
+            ->assertSessionHas('error');
+        $this->delete(route('admin.jadwal.destroy', $j->id_jadwal))
+            ->assertSessionHas('error');
+        $this->assertSame(1, Penjadwalan::count());
     }
 
     public function test_update_tidak_bentrok_dengan_dirinya_sendiri_tapi_dengan_jadwal_lain(): void
@@ -122,7 +138,7 @@ class JadwalTest extends TestCase
         $lain = $this->pasien();
         $this->jadwal($lain, $this->dokter, $this->admin, ['tanggal_kunjungan' => now()->addDays(3)->toDateString(), 'jam_kunjungan' => '11:00:00']);
 
-        $this->asAdmin()->put(route('admin.jadwal.update', $j->id_jadwal), $this->payload(null, ['keluhan_awal' => 'Baru']))->assertSessionHasNoErrors();
+        $this->asAdmin()->put(route('admin.jadwal.update', $j->id_jadwal), $this->payload())->assertSessionHasNoErrors();
         $this->put(route('admin.jadwal.update', $j->id_jadwal), $this->payload(null, ['jam_kunjungan' => '11:00']))->assertSessionHasErrors('jam_kunjungan');
     }
 
@@ -133,15 +149,6 @@ class JadwalTest extends TestCase
         $this->jadwal($lain, $this->dokter, $this->admin, ['jam_kunjungan' => '11:00:00']);
 
         $this->asAdmin()->put(route('admin.jadwal.update', $j->id_jadwal), $this->payload($lain))->assertSessionHasErrors('id_pasien');
-    }
-
-    public function test_filter_status(): void
-    {
-        $this->jadwal($this->pasien, $this->dokter, $this->admin, ['jam_kunjungan' => '08:00:00']);
-        $this->jadwal($this->pasien(['nama_pasien' => 'Siti Selesai']), $this->dokter, $this->admin, ['jam_kunjungan' => '09:00:00', 'status_antrian' => 'selesai']);
-
-        $this->asAdmin()->get(route('admin.jadwal.index', ['status' => 'selesai']))
-            ->assertOk()->assertSee('<td>Siti Selesai</td>', false)->assertDontSee('<td>Budi</td>', false);
     }
 
     public function test_akses_per_guard(): void

@@ -26,13 +26,18 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
             if ($response->getStatusCode() === 419 && ! $request->expectsJson()) {
+                if (Auth::guard('admin')->check() || Auth::guard('dokter')->check()) {
+                    return back()
+                        ->withInput($request->except(['password', '_token']))
+                        ->with('error', 'Sesi halaman telah kedaluwarsa karena terlalu lama tidak aktif. Silakan kirim ulang formulir Anda.');
+                }
+
                 $username = trim((string) $request->input('username', ''));
-                $targetField = $username !== '' ? 'password' : 'username';
 
                 return redirect()->route('login')
                     ->withInput(['username' => $username])
                     ->withErrors([
-                        $targetField => 'Sesi halaman telah diperbarui karena tidak aktif terlalu lama. Silakan coba masuk kembali.',
+                        'password' => 'Sesi halaman telah diperbarui karena tidak aktif terlalu lama. Silakan coba masuk kembali.',
                     ]);
             }
 

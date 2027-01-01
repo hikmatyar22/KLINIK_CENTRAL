@@ -10,7 +10,7 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        $dokterId = auth()->id();
+        $dokterId = auth('dokter')->id();
         $today = today();
 
         $jadwalHariIni = Penjadwalan::with(['pasien', 'catatan.transaksi'])

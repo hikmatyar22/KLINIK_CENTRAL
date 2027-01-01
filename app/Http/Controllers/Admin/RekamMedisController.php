@@ -71,6 +71,8 @@ class RekamMedisController extends Controller
         ]);
 
         $transaksi = DB::transaction(function () use ($details, $data, $catatan, $transaksiLama) {
+            CatatanKunjungan::whereKey($catatan->id_catatan)->lockForUpdate()->first();
+
             foreach ($details as $d) {
                 if ($d->isHargaTetap()) {
                     $d->harga ??= $d->tindakan->harga;
@@ -91,7 +93,7 @@ class RekamMedisController extends Controller
                 $data['tanggal_pembayaran'] = null;
             }
 
-            $trx = Transaksi::updateOrCreate(['id_catatan' => $catatan->id_catatan], $data + ['id_admin' => auth()->id()]);
+            $trx = Transaksi::updateOrCreate(['id_catatan' => $catatan->id_catatan], $data + ['id_admin' => auth('admin')->id()]);
 
             $statusJadwal = $trx->status_pembayaran === 'lunas' ? 'selesai' : 'dalam_perawatan';
             $jadwal = $catatan->jadwal ?? Penjadwalan::where('id_pasien', $catatan->rekamMedis->id_pasien)

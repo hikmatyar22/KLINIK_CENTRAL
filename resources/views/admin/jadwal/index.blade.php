@@ -462,15 +462,41 @@ function renderPasienMenu(filterQuery = '') {
 
         if (isBusy) {
             item.className = 'flex cursor-not-allowed items-center justify-between gap-2 border-b border-[#D6E8F8]/50 bg-[#F2F8FD]/80 px-3.5 py-2 text-xs text-[#7C98B3] last:border-b-0';
-            item.innerHTML = `<span class="truncate font-medium">${po.base_label}</span>`
-                + `<span class="shrink-0 rounded-md border border-[#C4DFF5] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1274D8]">${po.active_badge}</span>`;
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'truncate font-medium';
+            labelSpan.textContent = po.base_label;
+
+            const badgeSpan = document.createElement('span');
+            badgeSpan.className = 'shrink-0 rounded-md border border-[#C4DFF5] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1274D8]';
+            badgeSpan.textContent = po.active_badge;
+
+            item.append(labelSpan, badgeSpan);
         } else {
             item.className = `flex cursor-pointer items-center justify-between gap-2 border-b border-[#D6E8F8]/50 px-3.5 py-2 text-xs transition last:border-b-0 ${isSelected ? 'bg-[#E6F2FC] font-extrabold text-[#0B4A8B]' : 'text-[#0A2240] hover:bg-[#F2F8FD]'}`;
-            const unpaidBadge = po.has_unpaid
-                ? '<span class="shrink-0 rounded-md border border-[#9BCBEF] bg-[#E6F2FC] px-2 py-0.5 text-[10px] font-bold text-[#1274D8]">Ada Tagihan Belum Bayar</span>'
-                : '';
-            item.innerHTML = `<span class="truncate font-semibold">${po.base_label}</span>`
-                + `<span class="flex shrink-0 items-center gap-1.5">${unpaidBadge}${isSelected ? '<span class="text-xs font-extrabold text-[#1274D8]">&#10003;</span>' : ''}</span>`;
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'truncate font-semibold';
+            labelSpan.textContent = po.base_label;
+
+            const metaSpan = document.createElement('span');
+            metaSpan.className = 'flex shrink-0 items-center gap-1.5';
+
+            if (po.has_unpaid) {
+                const unpaidSpan = document.createElement('span');
+                unpaidSpan.className = 'shrink-0 rounded-md border border-[#9BCBEF] bg-[#E6F2FC] px-2 py-0.5 text-[10px] font-bold text-[#1274D8]';
+                unpaidSpan.textContent = 'Ada Tagihan Belum Bayar';
+                metaSpan.appendChild(unpaidSpan);
+            }
+
+            if (isSelected) {
+                const checkSpan = document.createElement('span');
+                checkSpan.className = 'text-xs font-extrabold text-[#1274D8]';
+                checkSpan.textContent = '✓';
+                metaSpan.appendChild(checkSpan);
+            }
+
+            item.append(labelSpan, metaSpan);
             item.addEventListener('mousedown', (e) => {
                 e.preventDefault();
                 selectPasienOption(po);

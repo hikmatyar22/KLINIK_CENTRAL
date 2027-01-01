@@ -9,6 +9,8 @@ use App\Models\Pasien;
 use App\Models\Penjadwalan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class JadwalController extends Controller
 {
@@ -89,14 +91,24 @@ class JadwalController extends Controller
     {
         $data = $this->validated($request);
 
-        if ($jadwalAktif = $this->cariJadwalAktif($data)) {
-            return back()->withInput()->withErrors(['id_pasien' => $this->pesanJadwalAktif($jadwalAktif)]);
-        }
-        if (Penjadwalan::bentrok($data['id_dokter'], $data['tanggal_kunjungan'], $data['jam_kunjungan'])) {
-            return $this->conflict();
-        }
+        $error = DB::transaction(function () use ($data) {
+            Dokter::whereKey($data['id_dokter'])->lockForUpdate()->first();
 
-        Penjadwalan::create($data + ['id_admin' => auth()->id()]);
+            if ($jadwalAktif = $this->cariJadwalAktif($data)) {
+                return ['id_pasien' => $this->pesanJadwalAktif($jadwalAktif)];
+            }
+            if (Penjadwalan::bentrok((int) $data['id_dokter'], $data['tanggal_kunjungan'], $data['jam_kunjungan'])) {
+                return ['jam_kunjungan' => 'Jadwal bentrok: dokter sudah memiliki jadwal pada tanggal dan jam ini'];
+            }
+
+            Penjadwalan::create($data + ['id_admin' => auth('admin')->id()]);
+
+            return null;
+        });
+
+        if ($error !== null) {
+            return back()->withInput()->withErrors($error);
+        }
 
         return redirect()->route('admin.jadwal.index', ['tanggal' => $data['tanggal_kunjungan']])->with('success', 'Jadwal kunjungan berhasil dibuat');
     }
@@ -109,14 +121,33 @@ class JadwalController extends Controller
 
         $data = $this->validated($request, $jadwal);
 
-        if ($jadwalAktif = $this->cariJadwalAktif($data, $jadwal->id_jadwal)) {
-            return back()->withInput()->withErrors(['id_pasien' => $this->pesanJadwalAktif($jadwalAktif)]);
-        }
-        if (Penjadwalan::bentrok($data['id_dokter'], $data['tanggal_kunjungan'], $data['jam_kunjungan'], $jadwal->id_jadwal)) {
-            return $this->conflict();
-        }
+        $error = DB::transaction(function () use ($data, $jadwal) {
+            Dokter::whereKey($data['id_dokter'])->lockForUpdate()->first();
 
-        $jadwal->update($data);
+            $freshJadwal = Penjadwalan::whereKey($jadwal->id_jadwal)->lockForUpdate()->first();
+            if (! $freshJadwal || $freshJadwal->status_antrian === 'selesai' || $freshJadwal->catatan()->exists()) {
+                return ['_locked' => 'Jadwal yang sudah diperiksa atau selesai tidak dapat diubah.'];
+            }
+
+            if ($jadwalAktif = $this->cariJadwalAktif($data, $jadwal->id_jadwal)) {
+                return ['id_pasien' => $this->pesanJadwalAktif($jadwalAktif)];
+            }
+            if (Penjadwalan::bentrok((int) $data['id_dokter'], $data['tanggal_kunjungan'], $data['jam_kunjungan'], $jadwal->id_jadwal)) {
+                return ['jam_kunjungan' => 'Jadwal bentrok: dokter sudah memiliki jadwal pada tanggal dan jam ini'];
+            }
+
+            $freshJadwal->update($data);
+
+            return null;
+        });
+
+        if ($error !== null) {
+            if (isset($error['_locked'])) {
+                return back()->with('error', $error['_locked']);
+            }
+
+            return back()->withInput()->withErrors($error);
+        }
 
         return redirect()->route('admin.jadwal.index', ['tanggal' => $data['tanggal_kunjungan']])->with('success', 'Jadwal berhasil diubah');
     }
@@ -134,8 +165,13 @@ class JadwalController extends Controller
 
     private function validated(Request $request, ?Penjadwalan $jadwal = null): array
     {
+        $pasienRule = Rule::exists('pasien', 'id_pasien');
+        if ($jadwal === null || (int) $request->input('id_pasien') !== (int) $jadwal->id_pasien) {
+            $pasienRule = $pasienRule->where('status', 'aktif');
+        }
+
         $data = $request->validate([
-            'id_pasien' => ['required', 'exists:pasien,id_pasien'],
+            'id_pasien' => ['required', $pasienRule],
             'id_dokter' => ['required', 'exists:dokter,id_dokter'],
             'tanggal_kunjungan' => ['required', 'date', ...($jadwal === null || $request->input('tanggal_kunjungan') !== $jadwal->tanggal_kunjungan->toDateString() ? ['after_or_equal:today'] : [])],
             'jam_kunjungan' => ['required', 'date_format:H:i'],

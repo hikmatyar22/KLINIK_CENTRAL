@@ -87,11 +87,11 @@
     </table>
     </div>
 
-    @if ($isDokter)
+    @if ($isDokter && (int) $c->id_dokter === (int) auth('dokter')->id())
         <div class="flex justify-end border-t border-[#D6E8F8] bg-[#EDF6FD]/60 px-5 py-3.5">
             <a href="{{ route('dokter.rekam-medis.edit', $c) }}" class="btn btn-primary rounded-xl">Edit Rekam Medis</a>
         </div>
-    @else
+    @elseif (! $isDokter)
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[#D6E8F8] bg-[#EDF6FD]/60 px-5 py-3.5 text-sm">
             <p class="text-xs font-medium text-[#4B6884]">
                 <span class="font-extrabold text-[#0A2240]">Status Pembayaran:</span>

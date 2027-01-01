@@ -14,13 +14,17 @@ class Tindakan extends Model
 
     public function getHargaRupiahAttribute(): string
     {
-        return 'Rp '.number_format($this->harga, 0, ',', '.');
+        if ($this->harga === null) {
+            return 'Belum ditentukan';
+        }
+
+        return 'Rp '.number_format((int) $this->harga, 0, ',', '.');
     }
 
     public function getRentangHargaRupiahAttribute(): string
     {
-        if ($this->harga_maks && $this->harga_maks > $this->harga) {
-            return 'Rp '.number_format($this->harga, 0, ',', '.').' – Rp '.number_format($this->harga_maks, 0, ',', '.');
+        if ($this->harga !== null && $this->harga_maks && $this->harga_maks > $this->harga) {
+            return 'Rp '.number_format((int) $this->harga, 0, ',', '.').' – Rp '.number_format((int) $this->harga_maks, 0, ',', '.');
         }
 
         return $this->harga_rupiah;

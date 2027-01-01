@@ -283,7 +283,8 @@ class ExportController extends Controller
 
         $status = in_array($request->query('status'), ['lunas', 'belum_bayar'], true) ? $request->query('status') : null;
         $metode = $status === 'belum_bayar' ? null : $request->query('metode');
-        $q = trim((string) $request->query('q'));
+        $q = mb_substr(trim((string) $request->query('q')), 0, 100);
+        $qEscaped = addcslashes($q, '%_\\');
         $tgl = 'DATE(COALESCE(transaksi.tanggal_pembayaran, transaksi.created_at))';
 
         $query = Transaksi::query()
@@ -293,15 +294,15 @@ class ExportController extends Controller
             ->when($sampai, fn ($s) => $s->whereRaw("$tgl <= ?", [$sampai]))
             ->when($status, fn ($s) => $s->where('transaksi.status_pembayaran', $status))
             ->when(in_array($metode, ['cash', 'transfer'], true), fn ($s) => $s->whereRaw('LOWER(transaksi.metode_pembayaran) = ?', [$metode]))
-            ->when($q !== '', function ($s) use ($q) {
-                $s->where(function ($w) use ($q) {
-                    $w->whereHas('catatan.rekamMedis.pasien', function ($p) use ($q) {
-                        $p->where('nama_pasien', 'like', "%$q%")
-                            ->orWhere('no_handphone', 'like', "%$q%");
+            ->when($q !== '', function ($s) use ($q, $qEscaped) {
+                $s->where(function ($w) use ($q, $qEscaped) {
+                    $w->whereHas('catatan.rekamMedis.pasien', function ($p) use ($q, $qEscaped) {
+                        $p->where('nama_pasien', 'like', "%{$qEscaped}%")
+                            ->orWhere('no_handphone', 'like', "%{$qEscaped}%");
                         if (preg_match('/^cd-\d{4}-(\d+)$/i', $q, $mp)) {
                             $p->orWhere('id_pasien', (int) $mp[1]);
                         }
-                    })->orWhereHas('catatan.detailTindakan', fn ($dt) => $dt->where('nama_tindakan', 'like', "%$q%"));
+                    })->orWhereHas('catatan.detailTindakan', fn ($dt) => $dt->where('nama_tindakan', 'like', "%{$qEscaped}%"));
 
                     if (preg_match('/^(?:tx-?)?(\d+)$/i', $q, $m)) {
                         $w->orWhere('transaksi.id_transaksi', (int) $m[1]);
@@ -1132,87 +1133,148 @@ HTML;
         $tHeaderH = 19.0;
         $tRowH = 17.5;
 
-        $s .= "0.043 0.290 0.545 rg\n";
-        $s .= sprintf("%.2f %.2f %.2f %.2f re f\n", $xStart, $yTableTop - $tHeaderH, $tableWidth, $tHeaderH);
-        $s .= "0.043 0.643 0.773 rg\n";
-        $s .= sprintf("%.2f %.2f %.2f 1.5 re f\n", $xStart, $yTableTop - $tHeaderH, $tableWidth);
+        $pageStreams = [];
+        $allDetails = $c->detailTindakan->values();
+        $firstPageDetails = $allDetails->slice(0, 5)->values();
+        $extraDetailChunks = $allDetails->slice(5)->values()->chunk(20);
+        $hasExtraPages = $extraDetailChunks->isNotEmpty();
 
-        $s .= "0.486 0.906 0.969 rg\n";
-        $cx = $xStart;
-        foreach ($tCols as $tc) {
-            $tx = $tc['align'] === 'center' ? $cx + 8 : $cx + 8;
-            $s .= sprintf("BT /F2 8.2 Tf %.2f %.2f Td (%s) Tj ET\n", $tx, $yTableTop - 12.8, $this->pdfEscape($tc['label']));
-            $cx += $tc['width'];
-        }
+        $drawTableHeader = function (string &$stream, float $tableTop) use ($xStart, $tableWidth, $tHeaderH, $tCols): float {
+            $stream .= "0.043 0.290 0.545 rg\n";
+            $stream .= sprintf("%.2f %.2f %.2f %.2f re f\n", $xStart, $tableTop - $tHeaderH, $tableWidth, $tHeaderH);
+            $stream .= "0.043 0.643 0.773 rg\n";
+            $stream .= sprintf("%.2f %.2f %.2f 1.5 re f\n", $xStart, $tableTop - $tHeaderH, $tableWidth);
 
-        $cy = $yTableTop - $tHeaderH;
-        $detailList = $c->detailTindakan->take(5);
-        foreach ($detailList as $dIdx => $d) {
-            $rowBot = $cy - $tRowH;
-            $s .= "0.902 0.949 0.988 rg\n";
-            $s .= sprintf("%.2f %.2f %.2f %.2f re f\n", $xStart, $rowBot, $tCols[0]['width'], $tRowH);
+            $stream .= "0.486 0.906 0.969 rg\n";
+            $cx = $xStart;
+            foreach ($tCols as $tc) {
+                $stream .= sprintf("BT /F2 8.2 Tf %.2f %.2f Td (%s) Tj ET\n", $cx + 8, $tableTop - 12.8, $this->pdfEscape($tc['label']));
+                $cx += $tc['width'];
+            }
 
-            $s .= ($dIdx % 2 === 1) ? "0.949 0.973 0.992 rg\n" : "1 1 1 rg\n";
-            $s .= sprintf("%.2f %.2f %.2f %.2f re f\n", $xStart + $tCols[0]['width'], $rowBot, $tableWidth - $tCols[0]['width'], $tRowH);
+            return $tableTop - $tHeaderH;
+        };
+
+        $drawDetailRow = function (string &$stream, float $curY, int $rowNumber, $d) use ($xStart, $xEnd, $tableWidth, $tCols, $tRowH): float {
+            $rowBot = $curY - $tRowH;
+            $stream .= "0.902 0.949 0.988 rg\n";
+            $stream .= sprintf("%.2f %.2f %.2f %.2f re f\n", $xStart, $rowBot, $tCols[0]['width'], $tRowH);
+
+            $stream .= (($rowNumber - 1) % 2 === 1) ? "0.949 0.973 0.992 rg\n" : "1 1 1 rg\n";
+            $stream .= sprintf("%.2f %.2f %.2f %.2f re f\n", $xStart + $tCols[0]['width'], $rowBot, $tableWidth - $tCols[0]['width'], $tRowH);
 
             $kat = $d->tindakan?->kategori ? ' ('.$d->tindakan->kategori.')' : ($d->isCustom() ? ' (Custom)' : '');
             $namaTindakanFull = $this->truncatePdfText($d->nama_tindakan.$kat, $tCols[1]['width'] - 14, 8.2);
             $deskFull = $this->truncatePdfText($d->deskripsi ?: '-', $tCols[2]['width'] - 14, 8.2);
             $hargaFull = $this->truncatePdfText($d->harga_rupiah, $tCols[3]['width'] - 14, 8.2);
 
-            $s .= "0.055 0.443 0.831 rg\n";
-            $s .= sprintf("BT /F2 8.2 Tf %.2f %.2f Td (%d) Tj ET\n", $xStart + 13, $rowBot + 5.5, $dIdx + 1);
+            $stream .= "0.055 0.443 0.831 rg\n";
+            $stream .= sprintf("BT /F2 8.2 Tf %.2f %.2f Td (%d) Tj ET\n", $xStart + 13, $rowBot + 5.5, $rowNumber);
 
-            $s .= "0.039 0.133 0.251 rg\n";
-            $s .= sprintf("BT /F2 8.2 Tf %.2f %.2f Td (%s) Tj ET\n", $xStart + $tCols[0]['width'] + 8, $rowBot + 5.5, $this->pdfEscape($namaTindakanFull));
+            $stream .= "0.039 0.133 0.251 rg\n";
+            $stream .= sprintf("BT /F2 8.2 Tf %.2f %.2f Td (%s) Tj ET\n", $xStart + $tCols[0]['width'] + 8, $rowBot + 5.5, $this->pdfEscape($namaTindakanFull));
 
-            $s .= "0.051 0.208 0.384 rg\n";
-            $s .= sprintf("BT /F1 8.2 Tf %.2f %.2f Td (%s) Tj ET\n", $xStart + $tCols[0]['width'] + $tCols[1]['width'] + 8, $rowBot + 5.5, $this->pdfEscape($deskFull));
+            $stream .= "0.051 0.208 0.384 rg\n";
+            $stream .= sprintf("BT /F1 8.2 Tf %.2f %.2f Td (%s) Tj ET\n", $xStart + $tCols[0]['width'] + $tCols[1]['width'] + 8, $rowBot + 5.5, $this->pdfEscape($deskFull));
 
-            $s .= "0.039 0.133 0.251 rg\n";
-            $s .= sprintf("BT /F2 8.2 Tf %.2f %.2f Td (%s) Tj ET\n", $xStart + $tCols[0]['width'] + $tCols[1]['width'] + $tCols[2]['width'] + 8, $rowBot + 5.5, $this->pdfEscape($hargaFull));
+            $stream .= "0.039 0.133 0.251 rg\n";
+            $stream .= sprintf("BT /F2 8.2 Tf %.2f %.2f Td (%s) Tj ET\n", $xStart + $tCols[0]['width'] + $tCols[1]['width'] + $tCols[2]['width'] + 8, $rowBot + 5.5, $this->pdfEscape($hargaFull));
 
-            $s .= "0.769 0.875 0.961 RG 0.5 w\n";
-            $s .= sprintf("%.2f %.2f m %.2f %.2f l S\n", $xStart, $rowBot, $xEnd, $rowBot);
-            $cy = $rowBot;
+            $stream .= "0.769 0.875 0.961 RG 0.5 w\n";
+            $stream .= sprintf("%.2f %.2f m %.2f %.2f l S\n", $xStart, $rowBot, $xEnd, $rowBot);
+
+            return $rowBot;
+        };
+
+        $drawTableBorders = function (string &$stream, float $tableTop, float $rowsBottom, float $finalBottom, bool $withTotal) use ($xStart, $tHeaderH, $tCols): void {
+            $stream .= "0.608 0.796 0.937 RG 0.55 w\n";
+            $cx = $xStart;
+            for ($i = 0; $i <= count($tCols); $i++) {
+                $yTopLine = ($i === 0 || $i === count($tCols)) ? $tableTop : ($tableTop - $tHeaderH);
+                $yBotLine = ($withTotal && ($i === 0 || $i === count($tCols) || $i === 3)) ? $finalBottom : $rowsBottom;
+                $stream .= sprintf("%.2f %.2f m %.2f %.2f l S\n", $cx, $yTopLine, $cx, $yBotLine);
+                if ($i < count($tCols)) {
+                    $cx += $tCols[$i]['width'];
+                }
+            }
+        };
+
+        $drawFooter = function (string &$stream) use ($xStart, $xEnd, $tanggalTtd, $dokterNama): void {
+            $footerY = 20.0;
+            $stream .= "0.608 0.796 0.937 RG 0.6 w\n";
+            $stream .= sprintf("%.2f %.2f m %.2f %.2f l S\n", $xStart, $footerY + 10, $xEnd, $footerY + 10);
+
+            $stream .= "0.294 0.408 0.518 rg\n";
+            $stream .= sprintf("BT /F1 7.6 Tf %.2f %.2f Td (Dicetak melalui Sistem Informasi Manajemen Central Dental Care - @central.dentalcare) Tj ET\n", $xStart, $footerY);
+
+            $ttdText = "Tayan Hilir, {$tanggalTtd}  |  Dokter Pemeriksa: {$dokterNama}";
+            $stream .= "0.043 0.290 0.545 rg\n";
+            $stream .= sprintf("BT /F2 7.8 Tf %.2f %.2f Td (%s) Tj ET\n", $xEnd - strlen($ttdText) * 3.95, $footerY, $this->pdfEscape($ttdText));
+        };
+
+        $cy = $drawTableHeader($s, $yTableTop);
+        $globalIdx = 1;
+        foreach ($firstPageDetails as $d) {
+            $cy = $drawDetailRow($s, $cy, $globalIdx++, $d);
         }
-
-        $totalBot = $cy - $tRowH;
-        $s .= "0.902 0.949 0.988 rg 0.608 0.796 0.937 RG 0.6 w\n";
-        $s .= sprintf("%.2f %.2f %.2f %.2f re B\n", $xStart, $totalBot, $tableWidth, $tRowH);
 
         $totalHitung = $t ? (int) $t->total_harga : $c->totalHarga();
         $totalLabel = $t ? $t->total_rupiah : ($totalHitung > 0 ? 'Rp '.number_format($totalHitung, 0, ',', '.') : 'Belum diisi admin');
 
-        $s .= "0.039 0.133 0.251 rg\n";
-        $s .= sprintf("BT /F2 8.5 Tf %.2f %.2f Td (Total Tagihan Kunjungan) Tj ET\n", $xEnd - $tCols[3]['width'] - 118, $totalBot + 5.5);
-        $s .= "0.071 0.455 0.847 rg\n";
-        $s .= sprintf("BT /F2 9 Tf %.2f %.2f Td (%s) Tj ET\n", $xEnd - $tCols[3]['width'] + 8, $totalBot + 5.5, $this->pdfEscape($totalLabel));
+        if (! $hasExtraPages) {
+            $totalBot = $cy - $tRowH;
+            $s .= "0.902 0.949 0.988 rg 0.608 0.796 0.937 RG 0.6 w\n";
+            $s .= sprintf("%.2f %.2f %.2f %.2f re B\n", $xStart, $totalBot, $tableWidth, $tRowH);
+            $s .= "0.039 0.133 0.251 rg\n";
+            $s .= sprintf("BT /F2 8.5 Tf %.2f %.2f Td (Total Tagihan Kunjungan) Tj ET\n", $xEnd - $tCols[3]['width'] - 118, $totalBot + 5.5);
+            $s .= "0.071 0.455 0.847 rg\n";
+            $s .= sprintf("BT /F2 9 Tf %.2f %.2f Td (%s) Tj ET\n", $xEnd - $tCols[3]['width'] + 8, $totalBot + 5.5, $this->pdfEscape($totalLabel));
+            $drawTableBorders($s, $yTableTop, $cy, $totalBot, true);
+        } else {
+            $drawTableBorders($s, $yTableTop, $cy, $cy, false);
+        }
 
-        $s .= "0.608 0.796 0.937 RG 0.55 w\n";
-        $cx = $xStart;
-        for ($i = 0; $i <= count($tCols); $i++) {
-            $yTopLine = ($i === 0 || $i === count($tCols)) ? $yTableTop : ($yTableTop - $tHeaderH);
-            $yBotLine = ($i === 0 || $i === count($tCols) || $i === 3) ? $totalBot : $cy;
-            $s .= sprintf("%.2f %.2f m %.2f %.2f l S\n", $cx, $yTopLine, $cx, $yBotLine);
-            if ($i < count($tCols)) {
-                $cx += $tCols[$i]['width'];
+        $drawFooter($s);
+        $pageStreams[] = $s;
+
+        if ($hasExtraPages) {
+            $lastChunkKey = $extraDetailChunks->keys()->last();
+            foreach ($extraDetailChunks as $chunkKey => $chunkItems) {
+                $es = '';
+                $es .= "0.043 0.290 0.545 rg 0 589 841.89 6.28 re f\n";
+                $es .= "0.043 0.643 0.773 rg 0 587 841.89 2 re f\n";
+                $es .= "0.043 0.290 0.545 rg\n";
+                $es .= sprintf("%.2f 548 %.2f 22 re f\n", $xStart, $tableWidth);
+                $es .= "1 1 1 rg\n";
+                $contTitle = "LANJUTAN RINCIAN TINDAKAN  -  {$p->nama_pasien} ({$p->kode_pasien})";
+                $es .= sprintf("BT /F2 9.5 Tf %.2f 555.5 Td (%s) Tj ET\n", $xStart + 10, $this->pdfEscape($contTitle));
+
+                $eTableTop = 536.0;
+                $ecy = $drawTableHeader($es, $eTableTop);
+                foreach ($chunkItems as $d) {
+                    $ecy = $drawDetailRow($es, $ecy, $globalIdx++, $d);
+                }
+
+                if ($chunkKey === $lastChunkKey) {
+                    $totalBot = $ecy - $tRowH;
+                    $es .= "0.902 0.949 0.988 rg 0.608 0.796 0.937 RG 0.6 w\n";
+                    $es .= sprintf("%.2f %.2f %.2f %.2f re B\n", $xStart, $totalBot, $tableWidth, $tRowH);
+                    $es .= "0.039 0.133 0.251 rg\n";
+                    $es .= sprintf("BT /F2 8.5 Tf %.2f %.2f Td (Total Tagihan Kunjungan) Tj ET\n", $xEnd - $tCols[3]['width'] - 118, $totalBot + 5.5);
+                    $es .= "0.071 0.455 0.847 rg\n";
+                    $es .= sprintf("BT /F2 9 Tf %.2f %.2f Td (%s) Tj ET\n", $xEnd - $tCols[3]['width'] + 8, $totalBot + 5.5, $this->pdfEscape($totalLabel));
+                    $drawTableBorders($es, $eTableTop, $ecy, $totalBot, true);
+                } else {
+                    $drawTableBorders($es, $eTableTop, $ecy, $ecy, false);
+                }
+
+                $drawFooter($es);
+                $pageStreams[] = $es;
             }
         }
 
-        $footerY = 20.0;
-        $s .= "0.608 0.796 0.937 RG 0.6 w\n";
-        $s .= sprintf("%.2f %.2f m %.2f %.2f l S\n", $xStart, $footerY + 10, $xEnd, $footerY + 10);
-
-        $s .= "0.294 0.408 0.518 rg\n";
-        $s .= sprintf("BT /F1 7.6 Tf %.2f %.2f Td (Dicetak melalui Sistem Informasi Manajemen Central Dental Care - @central.dentalcare) Tj ET\n", $xStart, $footerY);
-
-        $ttdText = "Tayan Hilir, {$tanggalTtd}  |  Dokter Pemeriksa: {$dokterNama}";
-        $s .= "0.043 0.290 0.545 rg\n";
-        $s .= sprintf("BT /F2 7.8 Tf %.2f %.2f Td (%s) Tj ET\n", $xEnd - strlen($ttdText) * 3.95, $footerY, $this->pdfEscape($ttdText));
-
-        $pdfBinary = $this->compilePdfDocument([$s]);
-        $slug = preg_replace('/[^a-z0-9]+/i', '-', strtolower($p->nama_pasien));
+        $pdfBinary = $this->compilePdfDocument($pageStreams);
+        $slug = trim((string) preg_replace('/[^a-z0-9]+/i', '-', strtolower($p->nama_pasien)), '-') ?: 'pasien';
 
         return response($pdfBinary, 200, [
             'Content-Type' => 'application/pdf',
@@ -1624,6 +1686,9 @@ HTML;
         $sharedIndex = [];
         $getSharedIndex = function (string $text) use (&$sharedStrings, &$sharedIndex): int {
             $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $text) ?? '';
+            if ($clean !== '' && $clean !== '-' && preg_match('/^[=@\t\r]|^[+-](?!\d+$)/', $clean)) {
+                $clean = "'".$clean;
+            }
             if (! array_key_exists($clean, $sharedIndex)) {
                 $sharedIndex[$clean] = count($sharedStrings);
                 $sharedStrings[] = $clean;
@@ -1805,20 +1870,35 @@ HTML;
             .'<sheets><sheet name="'.$this->xlsxEscape($sheetName).'" sheetId="1" r:id="rId1"/></sheets>'
             .'</workbook>';
 
-        $tmpPath = tempnam(sys_get_temp_dir(), 'cd_xlsx_');
-        $zip = new ZipArchive();
-        $zip->open($tmpPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-        $zip->addFromString('[Content_Types].xml', $contentTypesXml);
-        $zip->addFromString('_rels/.rels', $relsXml);
-        $zip->addFromString('xl/workbook.xml', $workbookXml);
-        $zip->addFromString('xl/_rels/workbook.xml.rels', $workbookRelsXml);
-        $zip->addFromString('xl/styles.xml', $stylesXml);
-        $zip->addFromString('xl/sharedStrings.xml', $sharedStringsXml);
-        $zip->addFromString('xl/worksheets/sheet1.xml', $worksheetXml);
-        $zip->close();
+        if (! class_exists(ZipArchive::class)) {
+            abort(500, 'Ekstensi PHP ZipArchive (ext-zip) belum aktif di server untuk ekspor Excel.');
+        }
 
-        $binary = (string) file_get_contents($tmpPath);
-        @unlink($tmpPath);
+        $tmpPath = tempnam(sys_get_temp_dir(), 'cd_xlsx_');
+        if ($tmpPath === false) {
+            abort(500, 'Tidak dapat membuat berkas sementara untuk ekspor Excel.');
+        }
+
+        try {
+            $zip = new ZipArchive();
+            if ($zip->open($tmpPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                abort(500, 'Gagal menyusun arsip Excel (.xlsx).');
+            }
+            $zip->addFromString('[Content_Types].xml', $contentTypesXml);
+            $zip->addFromString('_rels/.rels', $relsXml);
+            $zip->addFromString('xl/workbook.xml', $workbookXml);
+            $zip->addFromString('xl/_rels/workbook.xml.rels', $workbookRelsXml);
+            $zip->addFromString('xl/styles.xml', $stylesXml);
+            $zip->addFromString('xl/sharedStrings.xml', $sharedStringsXml);
+            $zip->addFromString('xl/worksheets/sheet1.xml', $worksheetXml);
+            $zip->close();
+
+            $binary = (string) file_get_contents($tmpPath);
+        } finally {
+            if (is_file($tmpPath)) {
+                @unlink($tmpPath);
+            }
+        }
 
         return response($binary, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -2019,7 +2099,12 @@ HTML;
 
     private function pdfEscape(string $s): string
     {
-        return str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', ' ', ' '], $s);
+        $encoded = @iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $s);
+        if ($encoded === false) {
+            $encoded = preg_replace('/[^\x20-\x7E]/', ' ', $s) ?? '';
+        }
+
+        return str_replace(['\\', '(', ')', "\r", "\n"], ['\\\\', '\\(', '\\)', ' ', ' '], $encoded);
     }
 
     private function compilePdfDocument(array $pageStreams): string

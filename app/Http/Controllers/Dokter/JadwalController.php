@@ -30,7 +30,7 @@ class JadwalController extends Controller
         $akhirBulan = (clone $awalBulan)->endOfMonth();
 
         $jadwalBulan = Penjadwalan::with(['pasien', 'catatan.transaksi'])
-            ->where('id_dokter', auth()->id())
+            ->where('id_dokter', auth('dokter')->id())
             ->whereDate('tanggal_kunjungan', '>=', $awalBulan->toDateString())
             ->whereDate('tanggal_kunjungan', '<=', $akhirBulan->toDateString())
             ->orderBy('tanggal_kunjungan')

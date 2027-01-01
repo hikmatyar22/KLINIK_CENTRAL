@@ -29,7 +29,8 @@ class KeuanganController extends Controller
 
         $status = in_array($request->query('status'), ['lunas', 'belum_bayar'], true) ? $request->query('status') : null;
         $metode = $status === 'belum_bayar' ? null : $request->query('metode');
-        $q = trim((string) $request->query('q'));
+        $q = mb_substr(trim((string) $request->query('q')), 0, 100);
+        $qEscaped = addcslashes($q, '%_\\');
         $tgl = 'DATE(COALESCE(transaksi.tanggal_pembayaran, transaksi.created_at))';
 
         $query = Transaksi::query()
@@ -39,15 +40,15 @@ class KeuanganController extends Controller
             ->when($sampai, fn ($s) => $s->whereRaw("$tgl <= ?", [$sampai]))
             ->when($status, fn ($s) => $s->where('transaksi.status_pembayaran', $status))
             ->when(in_array($metode, ['cash', 'transfer'], true), fn ($s) => $s->whereRaw('LOWER(transaksi.metode_pembayaran) = ?', [$metode]))
-            ->when($q !== '', function ($s) use ($q) {
-                $s->where(function ($w) use ($q) {
-                    $w->whereHas('catatan.rekamMedis.pasien', function ($p) use ($q) {
-                        $p->where('nama_pasien', 'like', "%$q%")
-                            ->orWhere('no_handphone', 'like', "%$q%");
+            ->when($q !== '', function ($s) use ($q, $qEscaped) {
+                $s->where(function ($w) use ($q, $qEscaped) {
+                    $w->whereHas('catatan.rekamMedis.pasien', function ($p) use ($q, $qEscaped) {
+                        $p->where('nama_pasien', 'like', "%{$qEscaped}%")
+                            ->orWhere('no_handphone', 'like', "%{$qEscaped}%");
                         if (preg_match('/^cd-\d{4}-(\d+)$/i', $q, $mp)) {
                             $p->orWhere('id_pasien', (int) $mp[1]);
                         }
-                    })->orWhereHas('catatan.detailTindakan', fn ($dt) => $dt->where('nama_tindakan', 'like', "%$q%"));
+                    })->orWhereHas('catatan.detailTindakan', fn ($dt) => $dt->where('nama_tindakan', 'like', "%{$qEscaped}%"));
 
                     if (preg_match('/^(?:tx-?)?(\d+)$/i', $q, $m)) {
                         $w->orWhere('transaksi.id_transaksi', (int) $m[1]);
